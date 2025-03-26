@@ -2,7 +2,7 @@ import express from 'express';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
-import { redisClient, redisSubscriber, redisPublisher } from './redis.js';
+import { handleYjsSync, setupRedisSubscriber } from './yjs/syncHandler.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -25,9 +25,21 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Set up Redis subscriber for broadcasting updates
+setupRedisSubscriber(io);
+
 // Socket.io connection handling
 io.on('connection', (socket) => {
   console.log(`Client connected: ${socket.id}`);
+
+  // Handle document room joining
+  socket.on('join-document', (documentId: string) => {
+    socket.join(`document:${documentId}`);
+    console.log(`Client ${socket.id} joined document: ${documentId}`);
+    
+    // Set up Yjs sync for this document
+    handleYjsSync(socket, documentId);
+  });
 
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
