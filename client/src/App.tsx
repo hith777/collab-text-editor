@@ -1,8 +1,10 @@
-import { useState } from 'react';
 import Editor from './components/Editor';
+import { useYjs } from './hooks/useYjs';
 
 function App() {
-  const [editorValue, setEditorValue] = useState('');
+  const { text, updateText } = useYjs({
+    documentId: 'default',
+  });
 
   return (
     <div className="app">
@@ -11,8 +13,8 @@ function App() {
       </header>
       <main className="app-main">
         <Editor
-          value={editorValue}
-          onChange={setEditorValue}
+          value={text}
+          onChange={updateText}
         />
       </main>
     </div>
