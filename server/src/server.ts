@@ -3,6 +3,8 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import { handleYjsSync, setupRedisSubscriber } from './yjs/syncHandler.js';
+import { redisPublisher, REDIS_CHANNELS } from './redis.js';
+import { CursorPosition } from './types.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -39,6 +41,29 @@ io.on('connection', (socket) => {
     
     // Set up Yjs sync for this document
     handleYjsSync(socket, documentId);
+  });
+
+  // Handle cursor position updates
+  socket.on('cursor-update', (data: { documentId: string; position: number }) => {
+    const cursorPosition: CursorPosition = {
+      userId: socket.id,
+      documentId: data.documentId,
+      position: data.position,
+      timestamp: Date.now(),
+    };
+
+    // Broadcast cursor update to other clients in the same document room
+    socket.to(`document:${data.documentId}`).emit('cursor-update', {
+      userId: socket.id,
+      position: data.position,
+      timestamp: cursorPosition.timestamp,
+    });
+
+    // Also publish to Redis for multi-server support
+    redisPublisher.publish(
+      REDIS_CHANNELS.CURSOR_UPDATE,
+      JSON.stringify(cursorPosition)
+    );
   });
 
   socket.on('disconnect', () => {

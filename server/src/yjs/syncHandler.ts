@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import { redisPublisher, redisSubscriber, REDIS_CHANNELS } from '../redis.js';
 import { getOrCreateDocument, addToHistory } from './documentStore.js';
-import { DocumentUpdate } from '../types.js';
+import { DocumentUpdate, CursorPosition } from '../types.js';
 
 export function handleYjsSync(socket: any, documentId: string): void {
   const doc = getOrCreateDocument(documentId);
@@ -71,13 +71,16 @@ export function handleYjsSync(socket: any, documentId: string): void {
 
 // Subscribe to Redis updates and broadcast to connected clients
 export function setupRedisSubscriber(io: any): void {
-  redisSubscriber.subscribe(REDIS_CHANNELS.DOCUMENT_UPDATE, (err) => {
-    if (err) {
-      console.error('Error subscribing to Redis channel:', err);
-    } else {
-      console.log(`Subscribed to ${REDIS_CHANNELS.DOCUMENT_UPDATE}`);
+  redisSubscriber.subscribe(
+    [REDIS_CHANNELS.DOCUMENT_UPDATE, REDIS_CHANNELS.CURSOR_UPDATE],
+    (err) => {
+      if (err) {
+        console.error('Error subscribing to Redis channels:', err);
+      } else {
+        console.log(`Subscribed to ${REDIS_CHANNELS.DOCUMENT_UPDATE} and ${REDIS_CHANNELS.CURSOR_UPDATE}`);
+      }
     }
-  });
+  );
 
   redisSubscriber.on('message', (channel, message) => {
     if (channel === REDIS_CHANNELS.DOCUMENT_UPDATE) {
@@ -89,6 +92,20 @@ export function setupRedisSubscriber(io: any): void {
         io.to(`document:${documentId}`).emit('yjs-update', update);
       } catch (error) {
         console.error('Error processing Redis message:', error);
+      }
+    } else if (channel === REDIS_CHANNELS.CURSOR_UPDATE) {
+      try {
+        const cursorPosition: CursorPosition = JSON.parse(message);
+        const { documentId, userId, position, timestamp } = cursorPosition;
+
+        // Broadcast to all clients in the document room (except the sender)
+        io.to(`document:${documentId}`).emit('cursor-update', {
+          userId,
+          position,
+          timestamp,
+        });
+      } catch (error) {
+        console.error('Error processing cursor update:', error);
       }
     }
   });

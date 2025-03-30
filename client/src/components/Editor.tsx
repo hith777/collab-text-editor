@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import './Editor.css';
 
 interface EditorProps {
@@ -8,13 +8,21 @@ interface EditorProps {
   readOnly?: boolean;
 }
 
-export default function Editor({
+export interface EditorHandle {
+  getTextareaRef: () => HTMLTextAreaElement | null;
+}
+
+const Editor = forwardRef<EditorHandle, EditorProps>(({
   value,
   onChange,
   onCursorChange,
   readOnly = false,
-}: EditorProps) {
+}, ref) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    getTextareaRef: () => textareaRef.current,
+  }));
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value;
@@ -57,5 +65,9 @@ export default function Editor({
       />
     </div>
   );
-}
+});
+
+Editor.displayName = 'Editor';
+
+export default Editor;
 
