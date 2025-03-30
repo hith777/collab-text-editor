@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as Y from 'yjs';
+import { getSocket } from '../services/socket';
 
 interface UseYjsOptions {
   documentId?: string;
@@ -10,19 +11,25 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
   const [text, setText] = useState('');
   const docRef = useRef<Y.Doc | null>(null);
   const yTextRef = useRef<Y.Text | null>(null);
+  const socketRef = useRef<ReturnType<typeof getSocket> | null>(null);
+  const serverOriginRef = useRef<object>({});
 
-  // Initialize Yjs document
+  // Initialize Yjs document and Socket.io connection
   useEffect(() => {
     const doc = new Y.Doc();
     const yText = doc.getText('content');
+    const socket = getSocket();
+    const serverOrigin = {};
     
     docRef.current = doc;
     yTextRef.current = yText;
+    socketRef.current = socket;
+    serverOriginRef.current = serverOrigin;
 
     // Set initial text value
     setText(yText.toString());
 
-    // Listen for text changes
+    // Listen for text changes from Yjs
     const updateHandler = () => {
       const newText = yText.toString();
       setText(newText);
@@ -31,8 +38,44 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
 
     yText.observe(updateHandler);
 
+    // Handle Yjs updates from server
+    const handleYjsUpdate = (update: Uint8Array) => {
+      // Apply update with server origin to prevent echo
+      Y.applyUpdate(doc, update, serverOrigin);
+    };
+
+    // Handle Yjs sync responses from server
+    const handleYjsSync = (syncStep2: Uint8Array) => {
+      // Apply sync step 2 with server origin
+      Y.applyUpdate(doc, syncStep2, serverOrigin);
+    };
+
+    // Send local updates to server
+    const handleYjsUpdateEvent = (update: Uint8Array, origin: any) => {
+      // Don't send updates that came from the server
+      if (origin === serverOrigin) return;
+      
+      // Send update to server
+      socket.emit('yjs-update', update);
+    };
+
+    // Listen for document updates from Yjs
+    doc.on('update', handleYjsUpdateEvent);
+
+    // Join document room and set up socket listeners
+    socket.emit('join-document', documentId);
+    socket.on('yjs-update', handleYjsUpdate);
+    socket.on('yjs-sync', handleYjsSync);
+
+    // Perform initial sync
+    const syncStep1 = Y.encodeStateAsUpdate(doc);
+    socket.emit('yjs-sync', syncStep1);
+
     return () => {
       yText.unobserve(updateHandler);
+      socket.off('yjs-update', handleYjsUpdate);
+      socket.off('yjs-sync', handleYjsSync);
+      doc.off('update', handleYjsUpdateEvent);
       doc.destroy();
     };
   }, [documentId, onUpdate]);
