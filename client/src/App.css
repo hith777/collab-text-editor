@@ -1,0 +1,30 @@
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.time-travel-toggle {
+  background-color: #4ECDC4;
+  border: none;
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+
+.time-travel-toggle:hover {
+  background-color: #45B7D1;
+}
+
+.time-travel-toggle.active {
+  background-color: #FF6B6B;
+}
+
+.time-travel-toggle.active:hover {
+  background-color: #ff5252;
+}
+

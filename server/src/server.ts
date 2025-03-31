@@ -5,6 +5,7 @@ import cors from 'cors';
 import { handleYjsSync, setupRedisSubscriber } from './yjs/syncHandler.js';
 import { redisPublisher, REDIS_CHANNELS } from './redis.js';
 import { CursorPosition } from './types.js';
+import { getHistory } from './yjs/documentStore.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -64,6 +65,18 @@ io.on('connection', (socket) => {
       REDIS_CHANNELS.CURSOR_UPDATE,
       JSON.stringify(cursorPosition)
     );
+  });
+
+  // Handle time travel history requests
+  socket.on('get-history', (documentId: string) => {
+    const history = getHistory(documentId);
+    // Convert Uint8Array to base64 for JSON serialization
+    const serializedHistory = history.map((update) => ({
+      documentId: update.documentId,
+      update: Array.from(update.update),
+      timestamp: update.timestamp,
+    }));
+    socket.emit('history-data', { documentId, history: serializedHistory });
   });
 
   socket.on('disconnect', () => {
