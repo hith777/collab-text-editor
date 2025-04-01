@@ -1,7 +1,8 @@
 export interface DocumentUpdate {
   documentId: string;
-  update: Uint8Array;
+  update: number[] | Uint8Array;
   timestamp: number;
+  senderId?: string;
 }
 
 export interface CursorPosition {

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Editor, { EditorHandle } from './components/Editor';
 import CursorOverlay from './components/CursorOverlay';
 import TimeTravel from './components/TimeTravel';
@@ -15,7 +15,7 @@ function App() {
   const [replayText, setReplayText] = useState<string | null>(null);
   const editorRef = useRef<EditorHandle>(null);
   
-  const { text, updateText } = useYjs({
+  const { text, updateText, handleInput } = useYjs({
     documentId,
   });
 
@@ -29,6 +29,11 @@ function App() {
       textareaRef.current = editorRef.current.getTextareaRef();
     }
   };
+
+  // Update textarea ref when editor mounts or cursor changes
+  useEffect(() => {
+    updateTextareaRef();
+  }, [text]);
 
   // Handle time travel replay
   const handleReplay = (replayedText: string) => {
@@ -73,6 +78,7 @@ function App() {
             ref={editorRef}
             value={displayText}
             onChange={updateText}
+            onInput={!isTimeTravelActive ? handleInput : undefined}
             onCursorChange={(position) => {
               if (!isTimeTravelActive) {
                 setLocalCursorPosition(position);
@@ -81,7 +87,7 @@ function App() {
             }}
             readOnly={isTimeTravelActive}
           />
-          {textareaRef.current && !isTimeTravelActive && (
+          {!isTimeTravelActive && (
             <CursorOverlay
               text={text}
               cursors={remoteCursors}
@@ -89,7 +95,7 @@ function App() {
             />
           )}
         </div>
-        <UserList />
+        <UserList documentId={documentId} />
       </main>
       <TimeTravel
         documentId={documentId}

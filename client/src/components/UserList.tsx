@@ -7,7 +7,24 @@ interface User {
   color: string;
 }
 
-export default function UserList() {
+interface UserListProps {
+  documentId?: string;
+}
+
+// Generate a color for a user ID
+function getUserColor(userId: string): string {
+  const colors = [
+    '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A',
+    '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2',
+  ];
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) {
+    hash = userId.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+}
+
+export default function UserList({ documentId = 'default' }: UserListProps) {
   const [users, setUsers] = useState<Map<string, User>>(new Map());
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
@@ -18,62 +35,61 @@ export default function UserList() {
       setCurrentUserId(socket.id || null);
     };
 
-    const handleUserJoined = (userId: string) => {
-      setUsers((prev) => {
-        const newMap = new Map(prev);
-        if (!newMap.has(userId)) {
-          newMap.set(userId, {
+    const handleUserJoined = (data: { userId: string; documentId: string }) => {
+      if (data.documentId === documentId) {
+        setUsers((prev) => {
+          const newMap = new Map(prev);
+          if (!newMap.has(data.userId)) {
+            newMap.set(data.userId, {
+              id: data.userId,
+              color: getUserColor(data.userId),
+            });
+          }
+          return newMap;
+        });
+      }
+    };
+
+    const handleUserLeft = (data: { userId: string; documentId: string }) => {
+      if (data.documentId === documentId) {
+        setUsers((prev) => {
+          const newMap = new Map(prev);
+          newMap.delete(data.userId);
+          return newMap;
+        });
+      }
+    };
+
+    const handleUsersUpdated = (data: { documentId: string; users: string[] }) => {
+      if (data.documentId === documentId) {
+        const newUsers = new Map<string, User>();
+        data.users.forEach((userId) => {
+          newUsers.set(userId, {
             id: userId,
             color: getUserColor(userId),
           });
-        }
-        return newMap;
-      });
-    };
-
-    const handleUserLeft = (userId: string) => {
-      setUsers((prev) => {
-        const newMap = new Map(prev);
-        newMap.delete(userId);
-        return newMap;
-      });
+        });
+        setUsers(newUsers);
+      }
     };
 
     socket.on('connect', handleConnect);
     socket.on('user-joined', handleUserJoined);
     socket.on('user-left', handleUserLeft);
+    socket.on('users-updated', handleUsersUpdated);
 
-    // Add current user
+    // Set current user
     if (socket.id) {
       setCurrentUserId(socket.id);
-      setUsers((prev) => {
-        const newMap = new Map(prev);
-        newMap.set(socket.id!, {
-          id: socket.id!,
-          color: getUserColor(socket.id!),
-        });
-        return newMap;
-      });
     }
 
     return () => {
       socket.off('connect', handleConnect);
       socket.off('user-joined', handleUserJoined);
       socket.off('user-left', handleUserLeft);
+      socket.off('users-updated', handleUsersUpdated);
     };
-  }, []);
-
-  const getUserColor = (userId: string): string => {
-    const colors = [
-      '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A',
-      '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2',
-    ];
-    let hash = 0;
-    for (let i = 0; i < userId.length; i++) {
-      hash = userId.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return colors[Math.abs(hash) % colors.length];
-  };
+  }, [documentId]);
 
   const userArray = Array.from(users.values());
 

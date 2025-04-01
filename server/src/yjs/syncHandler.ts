@@ -6,37 +6,9 @@ import { DocumentUpdate, CursorPosition } from '../types.js';
 export function handleYjsSync(socket: any, documentId: string): void {
   const doc = getOrCreateDocument(documentId);
 
-  // Handle sync step 1: Client sends sync step 1, server responds with sync step 2
-  socket.on('yjs-sync', (syncStep1: Uint8Array) => {
-    try {
-      // Apply the update from client
-      Y.applyUpdate(doc, syncStep1);
-
-      // Add to history for time travel
-      addToHistory(documentId, syncStep1);
-
-      // Create sync step 2 response
-      const syncStep2 = Y.encodeStateAsUpdate(doc);
-
-      // Send sync step 2 back to the client
-      socket.emit('yjs-sync', syncStep2);
-
-      // Broadcast update to other clients via Redis
-      const updateMessage: DocumentUpdate = {
-        documentId,
-        update: syncStep1,
-        timestamp: Date.now(),
-      };
-
-      redisPublisher.publish(
-        REDIS_CHANNELS.DOCUMENT_UPDATE,
-        JSON.stringify(updateMessage)
-      );
-    } catch (error) {
-      console.error('Error handling Yjs sync:', error);
-      socket.emit('yjs-error', { message: 'Failed to sync document' });
-    }
-  });
+  // Send initial document state to client when they join
+  const initialState = Y.encodeStateAsUpdate(doc);
+  socket.emit('yjs-sync', initialState);
 
   // Handle document updates from client
   socket.on('yjs-update', (update: Uint8Array) => {
@@ -47,11 +19,12 @@ export function handleYjsSync(socket: any, documentId: string): void {
       // Add to history
       addToHistory(documentId, update);
 
-      // Broadcast to other clients via Redis
+      // Broadcast to other clients via Redis (not back to sender)
       const updateMessage: DocumentUpdate = {
         documentId,
-        update,
+        update: Array.from(update), // Convert to array for JSON
         timestamp: Date.now(),
+        senderId: socket.id, // Track sender to prevent echo
       };
 
       redisPublisher.publish(
@@ -63,10 +36,6 @@ export function handleYjsSync(socket: any, documentId: string): void {
       socket.emit('yjs-error', { message: 'Failed to apply update' });
     }
   });
-
-  // Send initial document state to client
-  const initialState = Y.encodeStateAsUpdate(doc);
-  socket.emit('yjs-sync', initialState);
 }
 
 // Subscribe to Redis updates and broadcast to connected clients
@@ -86,10 +55,27 @@ export function setupRedisSubscriber(io: any): void {
     if (channel === REDIS_CHANNELS.DOCUMENT_UPDATE) {
       try {
         const updateMessage: DocumentUpdate = JSON.parse(message);
-        const { documentId, update } = updateMessage;
+        const { documentId, update, senderId } = updateMessage;
 
-        // Broadcast to all clients in the document room
-        io.to(`document:${documentId}`).emit('yjs-update', update);
+        // Convert array back to Uint8Array
+        const updateBuffer = new Uint8Array(update as number[]);
+
+        // Broadcast to all clients in the document room except the sender
+        const room = `document:${documentId}`;
+        if (senderId) {
+          // Get all sockets in the room and exclude sender
+          const socketsInRoom = io.sockets.adapter.rooms.get(room);
+          if (socketsInRoom) {
+            socketsInRoom.forEach((socketId) => {
+              if (socketId !== senderId) {
+                io.to(socketId).emit('yjs-update', updateBuffer);
+              }
+            });
+          }
+        } else {
+          // Fallback: broadcast to all in room
+          io.to(room).emit('yjs-update', updateBuffer);
+        }
       } catch (error) {
         console.error('Error processing Redis message:', error);
       }

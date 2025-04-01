@@ -20,6 +20,7 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     const yText = doc.getText('content');
     const socket = getSocket();
     const serverOrigin = {};
+    let isInitialized = false;
     
     docRef.current = doc;
     yTextRef.current = yText;
@@ -44,16 +45,22 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
       Y.applyUpdate(doc, update, serverOrigin);
     };
 
-    // Handle Yjs sync responses from server
+    // Handle Yjs sync responses from server (initial state)
     const handleYjsSync = (syncStep2: Uint8Array) => {
-      // Apply sync step 2 with server origin
-      Y.applyUpdate(doc, syncStep2, serverOrigin);
+      if (!isInitialized) {
+        // First sync: apply server's document state
+        Y.applyUpdate(doc, syncStep2, serverOrigin);
+        isInitialized = true;
+      }
     };
 
     // Send local updates to server
     const handleYjsUpdateEvent = (update: Uint8Array, origin: any) => {
       // Don't send updates that came from the server
       if (origin === serverOrigin) return;
+      
+      // Only send updates after initialization
+      if (!isInitialized) return;
       
       // Send update to server
       socket.emit('yjs-update', update);
@@ -62,14 +69,12 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     // Listen for document updates from Yjs
     doc.on('update', handleYjsUpdateEvent);
 
-    // Join document room and set up socket listeners
-    socket.emit('join-document', documentId);
+    // Set up socket listeners first
     socket.on('yjs-update', handleYjsUpdate);
     socket.on('yjs-sync', handleYjsSync);
 
-    // Perform initial sync
-    const syncStep1 = Y.encodeStateAsUpdate(doc);
-    socket.emit('yjs-sync', syncStep1);
+    // Join document room - server will send initial state
+    socket.emit('join-document', documentId);
 
     return () => {
       yText.unobserve(updateHandler);
@@ -123,6 +128,55 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     });
   }, []);
 
+  // Handle input events directly for better Yjs integration
+  const handleInput = useCallback((e: React.FormEvent<HTMLTextAreaElement>) => {
+    if (!yTextRef.current || !docRef.current) return;
+    
+    const textarea = e.currentTarget;
+    const newValue = textarea.value;
+    const oldValue = yTextRef.current.toString();
+    
+    if (oldValue === newValue) return;
+
+    // Get selection info
+    const selectionStart = textarea.selectionStart;
+    const selectionEnd = textarea.selectionEnd;
+    
+    // Calculate what changed
+    let prefixLength = 0;
+    while (
+      prefixLength < oldValue.length &&
+      prefixLength < newValue.length &&
+      oldValue[prefixLength] === newValue[prefixLength]
+    ) {
+      prefixLength++;
+    }
+
+    let suffixLength = 0;
+    while (
+      prefixLength + suffixLength < oldValue.length &&
+      prefixLength + suffixLength < newValue.length &&
+      oldValue[oldValue.length - 1 - suffixLength] === newValue[newValue.length - 1 - suffixLength]
+    ) {
+      suffixLength++;
+    }
+
+    const deleteStart = prefixLength;
+    const deleteLength = oldValue.length - prefixLength - suffixLength;
+    const insertText = newValue.slice(prefixLength, newValue.length - suffixLength);
+
+    // Apply changes to Yjs
+    const doc = docRef.current;
+    doc.transact(() => {
+      if (deleteLength > 0) {
+        yTextRef.current!.delete(deleteStart, deleteLength);
+      }
+      if (insertText.length > 0) {
+        yTextRef.current!.insert(deleteStart, insertText);
+      }
+    });
+  }, []);
+
   // Insert text at position
   const insert = useCallback((index: number, text: string) => {
     if (yTextRef.current) {
@@ -155,6 +209,7 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     doc: docRef.current,
     yText: yTextRef.current,
     updateText,
+    handleInput,
     insert,
     delete: deleteText,
     getUpdate,

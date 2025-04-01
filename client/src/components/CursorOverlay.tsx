@@ -43,21 +43,22 @@ export default function CursorOverlay({
   const overlayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!textareaRef.current || !overlayRef.current) return;
-
     const textarea = textareaRef.current;
     const overlay = overlayRef.current;
+    
+    if (!textarea || !overlay) return;
 
     // Sync overlay dimensions with textarea
     const syncDimensions = () => {
       if (!textarea || !overlay) return;
-      const rect = textarea.getBoundingClientRect();
-      const containerRect = textarea.parentElement?.getBoundingClientRect();
-      if (containerRect) {
-        overlay.style.width = `${rect.width}px`;
-        overlay.style.height = `${rect.height}px`;
-        overlay.style.top = `${rect.top - containerRect.top}px`;
-        overlay.style.left = `${rect.left - containerRect.left}px`;
+      const textareaRect = textarea.getBoundingClientRect();
+      const container = textarea.closest('.editor-container');
+      if (container) {
+        const containerRect = container.getBoundingClientRect();
+        overlay.style.width = `${textareaRect.width}px`;
+        overlay.style.height = `${textareaRect.height}px`;
+        overlay.style.top = `${textareaRect.top - containerRect.top}px`;
+        overlay.style.left = `${textareaRect.left - containerRect.left}px`;
       }
     };
 
@@ -71,7 +72,7 @@ export default function CursorOverlay({
       window.removeEventListener('resize', syncDimensions);
       window.removeEventListener('scroll', syncDimensions, true);
     };
-  }, [textareaRef]);
+  }, [textareaRef, text]);
 
   // Calculate cursor positions
   const getCursorPosition = (position: number) => {
@@ -104,6 +105,10 @@ export default function CursorOverlay({
     
     return { top, left };
   };
+
+  if (!textareaRef.current) {
+    return null;
+  }
 
   return (
     <div ref={overlayRef} className="cursor-overlay">

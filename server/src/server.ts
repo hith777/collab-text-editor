@@ -6,6 +6,12 @@ import { handleYjsSync, setupRedisSubscriber } from './yjs/syncHandler.js';
 import { redisPublisher, REDIS_CHANNELS } from './redis.js';
 import { CursorPosition } from './types.js';
 import { getHistory } from './yjs/documentStore.js';
+import {
+  addUserSession,
+  removeUserSession,
+  getUserSessions,
+  removeAllUserSessions,
+} from './yjs/userSessions.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -40,8 +46,24 @@ io.on('connection', (socket) => {
     socket.join(`document:${documentId}`);
     console.log(`Client ${socket.id} joined document: ${documentId}`);
     
+    // Add user session
+    addUserSession(documentId, socket.id);
+    
+    // Send current user list to the new user
+    const currentUsers = getUserSessions(documentId);
+    socket.emit('users-updated', { documentId, users: currentUsers });
+    
     // Notify other users in the document
-    socket.to(`document:${documentId}`).emit('user-joined', socket.id);
+    socket.to(`document:${documentId}`).emit('user-joined', {
+      userId: socket.id,
+      documentId,
+    });
+    
+    // Broadcast updated user list to all users in the document
+    socket.to(`document:${documentId}`).emit('users-updated', {
+      documentId,
+      users: currentUsers,
+    });
     
     // Set up Yjs sync for this document
     handleYjsSync(socket, documentId);
@@ -84,12 +106,24 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
+    
+    // Remove user from all sessions
+    const affectedDocuments = removeAllUserSessions(socket.id);
+    
     // Notify all rooms this user was in
-    const rooms = Array.from(socket.rooms);
-    rooms.forEach((room) => {
-      if (room.startsWith('document:')) {
-        socket.to(room).emit('user-left', socket.id);
-      }
+    affectedDocuments.forEach((documentId) => {
+      const room = `document:${documentId}`;
+      socket.to(room).emit('user-left', {
+        userId: socket.id,
+        documentId,
+      });
+      
+      // Broadcast updated user list
+      const remainingUsers = getUserSessions(documentId);
+      socket.to(room).emit('users-updated', {
+        documentId,
+        users: remainingUsers,
+      });
     });
   });
 });
