@@ -1,0 +1,45 @@
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.connection-status.connected .status-dot {
+  background-color: #4ECDC4;
+  box-shadow: 0 0 4px #4ECDC4;
+}
+
+.connection-status.connecting .status-dot {
+  background-color: #F7DC6F;
+  animation: pulse 1.5s infinite;
+}
+
+.connection-status.disconnected .status-dot {
+  background-color: #FF6B6B;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.status-text {
+  color: #fff;
+  font-weight: 500;
+}
+

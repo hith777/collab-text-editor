@@ -40,6 +40,9 @@ io.on('connection', (socket) => {
     socket.join(`document:${documentId}`);
     console.log(`Client ${socket.id} joined document: ${documentId}`);
     
+    // Notify other users in the document
+    socket.to(`document:${documentId}`).emit('user-joined', socket.id);
+    
     // Set up Yjs sync for this document
     handleYjsSync(socket, documentId);
   });
@@ -81,6 +84,13 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
+    // Notify all rooms this user was in
+    const rooms = Array.from(socket.rooms);
+    rooms.forEach((room) => {
+      if (room.startsWith('document:')) {
+        socket.to(room).emit('user-left', socket.id);
+      }
+    });
   });
 });
 

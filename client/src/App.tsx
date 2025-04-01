@@ -2,6 +2,8 @@ import { useState, useRef } from 'react';
 import Editor, { EditorHandle } from './components/Editor';
 import CursorOverlay from './components/CursorOverlay';
 import TimeTravel from './components/TimeTravel';
+import ConnectionStatus from './components/ConnectionStatus';
+import UserList from './components/UserList';
 import { useYjs } from './hooks/useYjs';
 import { useCursorTracking } from './hooks/useCursorTracking';
 import './App.css';
@@ -54,13 +56,16 @@ function App() {
     <div className="app">
       <header className="app-header">
         <h1>Collaborative Editor</h1>
-        <button
-          onClick={toggleTimeTravel}
-          className={`time-travel-toggle ${isTimeTravelActive ? 'active' : ''}`}
-          title="Toggle Time Travel Debugging"
-        >
-          ⏱ Time Travel
-        </button>
+        <div className="header-controls">
+          <ConnectionStatus />
+          <button
+            onClick={toggleTimeTravel}
+            className={`time-travel-toggle ${isTimeTravelActive ? 'active' : ''}`}
+            title="Toggle Time Travel Debugging"
+          >
+            ⏱ Time Travel
+          </button>
+        </div>
       </header>
       <main className="app-main">
         <div style={{ position: 'relative', flex: 1 }}>
@@ -84,6 +89,7 @@ function App() {
             />
           )}
         </div>
+        <UserList />
       </main>
       <TimeTravel
         documentId={documentId}

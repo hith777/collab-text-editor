@@ -4,6 +4,12 @@
   align-items: center;
 }
 
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .time-travel-toggle {
   background-color: #4ECDC4;
   border: none;
