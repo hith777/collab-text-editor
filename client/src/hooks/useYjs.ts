@@ -33,35 +33,133 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     // Listen for text changes from Yjs
     const updateHandler = () => {
       const newText = yText.toString();
-      setText(newText);
+      console.log('[Yjs] 📥 Yjs text changed:', {
+        length: newText.length,
+        preview: newText.slice(0, 50) + (newText.length > 50 ? '...' : ''),
+      });
+      // Only update if text actually changed to avoid infinite loops
+      setText((prevText) => {
+        if (prevText !== newText) {
+          console.log('[Yjs] ✅ Updating React state with new text');
+          return newText;
+        }
+        console.log('[Yjs] ⏭️ Skipping state update (no change)');
+        return prevText;
+      });
       onUpdate?.(newText);
     };
 
     yText.observe(updateHandler);
 
     // Handle Yjs updates from server
-    const handleYjsUpdate = (update: Uint8Array) => {
-      // Apply update with server origin to prevent echo
-      Y.applyUpdate(doc, update, serverOrigin);
+    const handleYjsUpdate = (update: Uint8Array | ArrayBuffer | number[] | undefined) => {
+      if (!update) {
+        console.error('[Yjs] ❌ Received undefined update from server');
+        return;
+      }
+      
+      // Convert to Uint8Array if needed (Socket.io sends ArrayBuffer in browser)
+      let updateArray: Uint8Array;
+      if (update instanceof Uint8Array) {
+        updateArray = update;
+      } else if (update instanceof ArrayBuffer) {
+        updateArray = new Uint8Array(update);
+      } else if (Array.isArray(update)) {
+        updateArray = new Uint8Array(update);
+      } else {
+        console.error('[Yjs] ❌ Invalid update data type:', typeof update, update);
+        return;
+      }
+      
+      console.log('[Yjs] 📥 Received update from server, length:', updateArray.length);
+      try {
+        // Apply update with server origin to prevent echo
+        Y.applyUpdate(doc, updateArray, serverOrigin);
+        console.log('[Yjs] ✅ Applied update, new text length:', yText.toString().length);
+      } catch (error) {
+        console.error('[Yjs] ❌ Error applying update:', error);
+      }
     };
 
     // Handle Yjs sync responses from server (initial state)
-    const handleYjsSync = (syncStep2: Uint8Array) => {
+    const handleYjsSync = (syncStep2: any) => {
+      console.log('[Yjs] 🔄 Received yjs-sync event');
+      console.log('[Yjs] Data type:', typeof syncStep2, syncStep2?.constructor?.name);
+      console.log('[Yjs] Data value:', syncStep2);
+      
+      if (!syncStep2) {
+        console.error('[Yjs] ❌ Received undefined sync data from server');
+        return;
+      }
+      
+      // Convert to Uint8Array if needed (Socket.io sends ArrayBuffer in browser)
+      let update: Uint8Array;
+      try {
+        if (syncStep2 instanceof Uint8Array) {
+          update = syncStep2;
+        } else if (syncStep2 instanceof ArrayBuffer) {
+          update = new Uint8Array(syncStep2);
+        } else if (Array.isArray(syncStep2)) {
+          update = new Uint8Array(syncStep2);
+        } else if (syncStep2?.data) {
+          // Handle if Socket.io wrapped it
+          const data = syncStep2.data;
+          if (data instanceof ArrayBuffer) {
+            update = new Uint8Array(data);
+          } else if (Array.isArray(data)) {
+            update = new Uint8Array(data);
+          } else {
+            throw new Error(`Invalid wrapped data type: ${typeof data}`);
+          }
+        } else {
+          // Try to convert any array-like object
+          update = new Uint8Array(syncStep2);
+        }
+        console.log('[Yjs] ✅ Converted to Uint8Array, length:', update.length);
+      } catch (error) {
+        console.error('[Yjs] ❌ Error converting sync data:', error);
+        console.error('[Yjs] Data details:', {
+          type: typeof syncStep2,
+          constructor: syncStep2?.constructor?.name,
+          isArray: Array.isArray(syncStep2),
+          value: syncStep2,
+        });
+        return;
+      }
+      
       if (!isInitialized) {
-        // First sync: apply server's document state
-        Y.applyUpdate(doc, syncStep2, serverOrigin);
-        isInitialized = true;
+        console.log('[Yjs] ✅ Applying initial sync from server');
+        try {
+          // First sync: apply server's document state
+          Y.applyUpdate(doc, update, serverOrigin);
+          isInitialized = true;
+          const currentText = yText.toString();
+          console.log('[Yjs] ✅ Initialized successfully!');
+          console.log('[Yjs] Current text length:', currentText.length);
+          console.log('[Yjs] Current text preview:', currentText.slice(0, 100));
+        } catch (error) {
+          console.error('[Yjs] ❌ Error applying initial sync:', error);
+        }
+      } else {
+        console.log('[Yjs] ⚠️ Received sync but already initialized, ignoring');
       }
     };
 
     // Send local updates to server
     const handleYjsUpdateEvent = (update: Uint8Array, origin: any) => {
       // Don't send updates that came from the server
-      if (origin === serverOrigin) return;
+      if (origin === serverOrigin) {
+        console.log('[Yjs] Ignoring update from server (echo prevention)');
+        return;
+      }
       
       // Only send updates after initialization
-      if (!isInitialized) return;
+      if (!isInitialized) {
+        console.log('[Yjs] Ignoring update - not initialized yet');
+        return;
+      }
       
+      console.log('[Yjs] Sending update to server, length:', update.length);
       // Send update to server
       socket.emit('yjs-update', update);
     };
@@ -73,8 +171,22 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     socket.on('yjs-update', handleYjsUpdate);
     socket.on('yjs-sync', handleYjsSync);
 
-    // Join document room - server will send initial state
-    socket.emit('join-document', documentId);
+    // Wait for socket to be connected before joining document
+    const joinDocument = () => {
+      if (socket.connected) {
+        console.log('[Yjs] Joining document:', documentId);
+        socket.emit('join-document', documentId);
+      } else {
+        console.log('[Yjs] Waiting for socket connection before joining document...');
+        socket.once('connect', () => {
+          console.log('[Yjs] Socket connected, now joining document:', documentId);
+          socket.emit('join-document', documentId);
+        });
+      }
+    };
+
+    // Try to join immediately or wait for connection
+    joinDocument();
 
     return () => {
       yText.unobserve(updateHandler);
@@ -130,13 +242,26 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
 
   // Handle input events directly for better Yjs integration
   const handleInput = useCallback((e: React.FormEvent<HTMLTextAreaElement>) => {
-    if (!yTextRef.current || !docRef.current) return;
+    if (!yTextRef.current || !docRef.current) {
+      console.warn('[Yjs] handleInput called but Yjs not initialized');
+      return;
+    }
     
     const textarea = e.currentTarget;
     const newValue = textarea.value;
     const oldValue = yTextRef.current.toString();
     
-    if (oldValue === newValue) return;
+    console.log('[Yjs] 🔤 handleInput called:', {
+      oldLength: oldValue.length,
+      newLength: newValue.length,
+      oldText: oldValue.slice(0, 50) + (oldValue.length > 50 ? '...' : ''),
+      newText: newValue.slice(0, 50) + (newValue.length > 50 ? '...' : ''),
+    });
+    
+    if (oldValue === newValue) {
+      console.log('[Yjs] No change detected, skipping');
+      return;
+    }
 
     // Get selection info
     const selectionStart = textarea.selectionStart;
@@ -165,16 +290,27 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     const deleteLength = oldValue.length - prefixLength - suffixLength;
     const insertText = newValue.slice(prefixLength, newValue.length - suffixLength);
 
+    console.log('[Yjs] Applying Yjs transaction:', {
+      deleteStart,
+      deleteLength,
+      insertText: insertText.slice(0, 20) + (insertText.length > 20 ? '...' : ''),
+      insertLength: insertText.length,
+    });
+
     // Apply changes to Yjs
     const doc = docRef.current;
     doc.transact(() => {
       if (deleteLength > 0) {
+        console.log('[Yjs] Deleting', deleteLength, 'chars at position', deleteStart);
         yTextRef.current!.delete(deleteStart, deleteLength);
       }
       if (insertText.length > 0) {
+        console.log('[Yjs] Inserting', insertText.length, 'chars at position', deleteStart);
         yTextRef.current!.insert(deleteStart, insertText);
       }
     });
+    
+    console.log('[Yjs] ✅ Transaction complete, new Yjs text:', yTextRef.current.toString().slice(0, 50));
   }, []);
 
   // Insert text at position

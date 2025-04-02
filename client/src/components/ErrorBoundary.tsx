@@ -37,7 +37,10 @@ export class ErrorBoundary extends Component<Props, State> {
               className="error-retry-button"
               onClick={() => {
                 this.setState({ hasError: false, error: null });
-                window.location.reload();
+                // Only reload if user explicitly clicks, not automatically
+                if (confirm('Reload page to recover from error?')) {
+                  window.location.reload();
+                }
               }}
             >
               Reload Page

@@ -57,13 +57,48 @@ npm run dev:server
 npm run dev:client
 ```
 
+### Troubleshooting
+
+**If you see "Connecting..." and it never connects:**
+
+1. **Check if the server is running:**
+   ```bash
+   # Check if server is responding
+   curl http://localhost:3000/health
+   
+   # Should return: {"status":"ok","timestamp":"..."}
+   ```
+
+2. **Start the server if it's not running:**
+   ```bash
+   npm run dev:server
+   ```
+
+3. **Check browser console** for connection errors:
+   - Open DevTools (F12 or Cmd+Option+I)
+   - Look for `[Socket]` logs
+   - Check for any red error messages
+
+4. **Verify ports are available:**
+   - Server should be on port 3000
+   - Client should be on port 5173
+   - Make sure nothing else is using these ports
+
+**Redis is optional** - The app works without Redis, but Redis enables multi-server scaling.
+
 ### Testing with Multiple Users
 
 To see real-time collaboration in action:
 
-1. **Start the server** (make sure Redis is running first)
+1. **Start the server** (Redis is optional but recommended)
    ```bash
    npm run dev:server
+   ```
+   
+   You should see:
+   ```
+   [Server] Server running on http://localhost:3000
+   [Server] Socket.io ready for connections
    ```
 
 2. **Open multiple browser windows/tabs** pointing to `http://localhost:5173`:

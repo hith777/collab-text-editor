@@ -2,7 +2,7 @@ import express from 'express';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
-import { handleYjsSync, setupRedisSubscriber } from './yjs/syncHandler.js';
+import { handleYjsSync, setupRedisSubscriber, setIoInstance } from './yjs/syncHandler.js';
 import { redisPublisher, REDIS_CHANNELS } from './redis.js';
 import { CursorPosition } from './types.js';
 import { getHistory } from './yjs/documentStore.js';
@@ -21,6 +21,8 @@ const io = new Server(httpServer, {
     methods: ['GET', 'POST'],
     credentials: true,
   },
+  // Allow binary data (Uint8Array) to be sent
+  allowEIO3: true,
 });
 
 const PORT = process.env.PORT || 3000;
@@ -34,17 +36,20 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Set up Redis subscriber for broadcasting updates
+// Set up Redis subscriber for broadcasting updates (for multi-server support)
+// For single server, direct Socket.io broadcasting is used
+setIoInstance(io);
 setupRedisSubscriber(io);
 
 // Socket.io connection handling
 io.on('connection', (socket) => {
-  console.log(`Client connected: ${socket.id}`);
+  console.log(`[Server] ✅ Client connected: ${socket.id}`);
+  console.log(`[Server] Total connected clients: ${io.sockets.sockets.size}`);
 
   // Handle document room joining
   socket.on('join-document', (documentId: string) => {
     socket.join(`document:${documentId}`);
-    console.log(`Client ${socket.id} joined document: ${documentId}`);
+    console.log(`[Server] Client ${socket.id} joined document: ${documentId}`);
     
     // Add user session
     addUserSession(documentId, socket.id);
@@ -85,11 +90,15 @@ io.on('connection', (socket) => {
       timestamp: cursorPosition.timestamp,
     });
 
-    // Also publish to Redis for multi-server support
-    redisPublisher.publish(
-      REDIS_CHANNELS.CURSOR_UPDATE,
-      JSON.stringify(cursorPosition)
-    );
+    // Also publish to Redis for multi-server support (if available)
+    if (redisPublisher) {
+      redisPublisher.publish(
+        REDIS_CHANNELS.CURSOR_UPDATE,
+        JSON.stringify(cursorPosition)
+      ).catch((err) => {
+        console.warn('[Redis] Failed to publish cursor update:', err.message);
+      });
+    }
   });
 
   // Handle time travel history requests
@@ -105,7 +114,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    console.log(`Client disconnected: ${socket.id}`);
+    console.log(`[Server] Client disconnected: ${socket.id}`);
     
     // Remove user from all sessions
     const affectedDocuments = removeAllUserSessions(socket.id);
@@ -129,6 +138,8 @@ io.on('connection', (socket) => {
 });
 
 httpServer.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`[Server] Server running on http://localhost:${PORT}`);
+  console.log(`[Server] Socket.io ready for connections`);
+  console.log(`[Server] Health check available at http://localhost:${PORT}/health`);
 });
 

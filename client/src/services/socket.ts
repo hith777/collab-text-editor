@@ -1,31 +1,55 @@
 import { io, Socket } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';
+// Use the proxy URL when in development (Vite proxies /socket.io to the server)
+// In production, use the full server URL
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || (import.meta.env.DEV ? '' : 'http://localhost:3000');
 
+// Create a unique socket instance per browser tab/window
+// This ensures each tab has its own connection
 let socket: Socket | null = null;
 
 export function getSocket(): Socket {
   if (!socket) {
-    socket = io(SOCKET_URL, {
-      transports: ['websocket'],
+    const url = SOCKET_URL || window.location.origin;
+    console.log('[Socket] Creating new connection to', url);
+    
+    socket = io(url, {
+      transports: ['websocket', 'polling'], // Allow fallback to polling
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity, // Keep trying to reconnect
+      timeout: 20000, // 20 second timeout
+      autoConnect: true, // Automatically connect
+      path: '/socket.io', // Socket.io path
     });
 
     socket.on('connect', () => {
-      console.log('Connected to server:', socket?.id);
+      console.log('[Socket] ✅ Connected to server:', socket?.id);
+      console.log('[Socket] Connection URL:', url);
     });
 
-    socket.on('disconnect', () => {
-      console.log('Disconnected from server');
+    socket.on('disconnect', (reason) => {
+      console.log('[Socket] ❌ Disconnected from server:', reason);
     });
 
     socket.on('connect_error', (error) => {
-      console.error('Connection error:', error);
+      console.error('[Socket] ❌ Connection error:', error.message || error);
+      console.error('[Socket] Attempted URL:', url);
+      console.error('[Socket] Make sure the server is running');
+      console.error('[Socket] In development, server should be at http://localhost:3000');
+    });
+
+    socket.on('yjs-update', () => {
+      console.log('[Socket] 📥 Received yjs-update');
+    });
+
+    socket.on('yjs-sync', () => {
+      console.log('[Socket] 🔄 Received yjs-sync');
     });
   }
 
+  // Don't manually trigger connection - let autoConnect handle it
+  // This prevents multiple connection attempts
   return socket;
 }
 

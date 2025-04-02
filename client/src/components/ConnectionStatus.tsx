@@ -10,23 +10,31 @@ export default function ConnectionStatus() {
     const socket = getSocket();
 
     const handleConnect = () => {
+      console.log('[ConnectionStatus] ✅ Connected');
       setIsConnected(true);
       setIsConnecting(false);
     };
 
-    const handleDisconnect = () => {
+    const handleDisconnect = (reason: string) => {
+      console.log('[ConnectionStatus] ❌ Disconnected:', reason);
       setIsConnected(false);
       setIsConnecting(false);
     };
 
-    const handleConnectError = () => {
+    const handleConnectError = (error: Error) => {
+      console.error('[ConnectionStatus] ❌ Connection error:', error);
       setIsConnected(false);
       setIsConnecting(false);
     };
 
     // Check initial connection state
-    setIsConnected(socket.connected);
-    setIsConnecting(!socket.connected);
+    const initialConnected = socket.connected;
+    console.log('[ConnectionStatus] Initial state - connected:', initialConnected);
+    setIsConnected(initialConnected);
+    setIsConnecting(!initialConnected);
+
+    // Just wait for connection events, don't manually trigger
+    // Socket.io autoConnect will handle the connection
 
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);

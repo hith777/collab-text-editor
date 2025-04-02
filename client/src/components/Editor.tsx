@@ -27,9 +27,13 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
     getTextareaRef: () => textareaRef.current,
   }));
 
+  // Track if we're updating from external source (Yjs) vs user input
+  const isExternalUpdateRef = useRef(false);
+  
   // Update textarea value when prop changes (from Yjs)
   useEffect(() => {
     if (textareaRef.current && textareaRef.current.value !== value) {
+      isExternalUpdateRef.current = true;
       const cursorPos = textareaRef.current.selectionStart;
       const scrollTop = textareaRef.current.scrollTop;
       textareaRef.current.value = value;
@@ -37,14 +41,37 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
       textareaRef.current.setSelectionRange(cursorPos, cursorPos);
       textareaRef.current.scrollTop = scrollTop;
       lastValueRef.current = value;
+      // Reset flag after a brief delay
+      setTimeout(() => {
+        isExternalUpdateRef.current = false;
+      }, 0);
     }
   }, [value]);
 
   const handleInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
+    // Don't process input if this is an external update
+    if (isExternalUpdateRef.current) {
+      console.log('[Editor] Skipping input - external update in progress');
+      return;
+    }
+    
     const newValue = e.currentTarget.value;
+    const oldValue = lastValueRef.current;
+    console.log('[Editor] 📝 User input detected:', {
+      oldLength: oldValue.length,
+      newLength: newValue.length,
+      diff: newValue.length - oldValue.length,
+      hasOnInput: !!onInput,
+      hasOnChange: !!onChange,
+    });
+    
+    lastValueRef.current = newValue;
+    
     if (onInput) {
+      console.log('[Editor] Calling onInput handler');
       onInput(e);
-    } else {
+    } else if (onChange) {
+      console.log('[Editor] Calling onChange handler');
       onChange(newValue);
     }
   };
@@ -76,7 +103,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
       <textarea
         ref={textareaRef}
         className="editor-textarea"
-        defaultValue={value}
+        value={value}
         onInput={handleInput}
         onSelect={handleSelectionChange}
         readOnly={readOnly}
