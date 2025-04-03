@@ -43,24 +43,30 @@ setupRedisSubscriber(io);
 
 // Socket.io connection handling
 io.on('connection', (socket) => {
+  // Get persistent user ID from auth (if provided)
+  const persistentUserId = (socket.handshake.auth as any)?.persistentUserId || socket.id;
   console.log(`[Server] ✅ Client connected: ${socket.id}`);
+  console.log(`[Server] Persistent user ID: ${persistentUserId}`);
   console.log(`[Server] Total connected clients: ${io.sockets.sockets.size}`);
+
+  // Store persistent user ID on socket for later use
+  (socket as any).persistentUserId = persistentUserId;
 
   // Handle document room joining
   socket.on('join-document', (documentId: string) => {
     socket.join(`document:${documentId}`);
-    console.log(`[Server] Client ${socket.id} joined document: ${documentId}`);
+    console.log(`[Server] Client ${socket.id} (user ${persistentUserId}) joined document: ${documentId}`);
     
-    // Add user session
-    addUserSession(documentId, socket.id);
+    // Add user session using persistent user ID
+    addUserSession(documentId, persistentUserId);
     
     // Send current user list to the new user
     const currentUsers = getUserSessions(documentId);
     socket.emit('users-updated', { documentId, users: currentUsers });
     
-    // Notify other users in the document
+    // Notify other users in the document (use persistent user ID)
     socket.to(`document:${documentId}`).emit('user-joined', {
-      userId: socket.id,
+      userId: persistentUserId,
       documentId,
     });
     
@@ -76,16 +82,17 @@ io.on('connection', (socket) => {
 
   // Handle cursor position updates
   socket.on('cursor-update', (data: { documentId: string; position: number }) => {
+    const persistentUserId = (socket as any).persistentUserId || socket.id;
     const cursorPosition: CursorPosition = {
-      userId: socket.id,
+      userId: persistentUserId,
       documentId: data.documentId,
       position: data.position,
       timestamp: Date.now(),
     };
 
-    // Broadcast cursor update to other clients in the same document room
+    // Broadcast cursor update to other clients in the same document room (use persistent user ID)
     socket.to(`document:${data.documentId}`).emit('cursor-update', {
-      userId: socket.id,
+      userId: persistentUserId,
       position: data.position,
       timestamp: cursorPosition.timestamp,
     });
@@ -114,16 +121,17 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    console.log(`[Server] Client disconnected: ${socket.id}`);
+    const persistentUserId = (socket as any).persistentUserId || socket.id;
+    console.log(`[Server] Client disconnected: ${socket.id} (user ${persistentUserId})`);
     
-    // Remove user from all sessions
-    const affectedDocuments = removeAllUserSessions(socket.id);
+    // Remove user from all sessions (use persistent user ID)
+    const affectedDocuments = removeAllUserSessions(persistentUserId);
     
     // Notify all rooms this user was in
     affectedDocuments.forEach((documentId) => {
       const room = `document:${documentId}`;
       socket.to(room).emit('user-left', {
-        userId: socket.id,
+        userId: persistentUserId,
         documentId,
       });
       

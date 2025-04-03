@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { getOrCreateUserId } from '../utils/userId';
 
 // Use the proxy URL when in development (Vite proxies /socket.io to the server)
 // In production, use the full server URL
@@ -11,7 +12,9 @@ let socket: Socket | null = null;
 export function getSocket(): Socket {
   if (!socket) {
     const url = SOCKET_URL || window.location.origin;
+    const persistentUserId = getOrCreateUserId();
     console.log('[Socket] Creating new connection to', url);
+    console.log('[Socket] Persistent user ID:', persistentUserId);
     
     socket = io(url, {
       transports: ['websocket', 'polling'], // Allow fallback to polling
@@ -21,6 +24,10 @@ export function getSocket(): Socket {
       timeout: 20000, // 20 second timeout
       autoConnect: true, // Automatically connect
       path: '/socket.io', // Socket.io path
+      // Send persistent user ID as auth data
+      auth: {
+        persistentUserId,
+      },
     });
 
     socket.on('connect', () => {

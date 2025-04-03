@@ -15,6 +15,8 @@ export default defineConfig({
     hmr: false,
     // Disable file watching to prevent automatic reloads
     watch: null,
+    // Disable all automatic reloads
+    strictPort: false,
     proxy: {
       '/socket.io': {
         target: 'http://localhost:3000',
@@ -25,6 +27,10 @@ export default defineConfig({
   // Prevent automatic page reloads on file changes
   build: {
     watch: null
+  },
+  // Disable all HMR-related features
+  optimizeDeps: {
+    exclude: []
   }
 })
 

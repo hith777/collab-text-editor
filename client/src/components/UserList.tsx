@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getSocket } from '../services/socket';
+import { getOrCreateUserId } from '../utils/userId';
 import './UserList.css';
 
 interface User {
@@ -30,9 +31,12 @@ export default function UserList({ documentId = 'default' }: UserListProps) {
 
   useEffect(() => {
     const socket = getSocket();
+    // Use persistent user ID instead of socket.id
+    setCurrentUserId(getOrCreateUserId());
 
     const handleConnect = () => {
-      setCurrentUserId(socket.id || null);
+      // Use persistent user ID instead of socket.id
+      setCurrentUserId(getOrCreateUserId());
     };
 
     const handleUserJoined = (data: { userId: string; documentId: string }) => {
@@ -78,10 +82,8 @@ export default function UserList({ documentId = 'default' }: UserListProps) {
     socket.on('user-left', handleUserLeft);
     socket.on('users-updated', handleUsersUpdated);
 
-    // Set current user
-    if (socket.id) {
-      setCurrentUserId(socket.id);
-    }
+    // Set current user (use persistent user ID)
+    setCurrentUserId(getOrCreateUserId());
 
     return () => {
       socket.off('connect', handleConnect);

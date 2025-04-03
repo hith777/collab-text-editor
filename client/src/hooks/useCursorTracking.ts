@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { getSocket } from '../services/socket';
+import { getOrCreateUserId } from '../utils/userId';
 
 interface RemoteCursor {
   userId: string;
@@ -67,8 +68,9 @@ export function useCursorTracking(
       position: number;
       timestamp: number;
     }) => {
-      // Don't show our own cursor
-      if (data.userId === socket.id) return;
+      // Don't show our own cursor (check against persistent user ID)
+      const currentUserId = getOrCreateUserId();
+      if (data.userId === currentUserId) return;
 
       setRemoteCursors((prev) => {
         const newMap = new Map(prev);
