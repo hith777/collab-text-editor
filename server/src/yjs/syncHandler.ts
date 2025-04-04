@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 import { redisPublisher, redisSubscriber, REDIS_CHANNELS } from '../redis.js';
-import { getOrCreateDocument, addToHistory } from './documentStore.js';
+import { getOrCreateDocument, addToHistory, getHistory } from './documentStore.js';
 import { DocumentUpdate, CursorPosition } from '../types.js';
 
 // Store io instance for broadcasting
@@ -61,6 +61,8 @@ export function handleYjsSync(socket: any, documentId: string): void {
 
       // Add to history
       addToHistory(documentId, updateArray);
+      const historyCount = getHistory(documentId).length;
+      console.log(`[Server] 💾 Saved to history. Total history entries: ${historyCount}`);
 
       const room = `document:${documentId}`;
       const roomSize = ioInstance?.sockets.adapter.rooms.get(room)?.size || socket.adapter.rooms.get(room)?.size || 0;

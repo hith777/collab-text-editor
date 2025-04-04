@@ -139,3 +139,20 @@
   border-color: #45B7D1;
 }
 
+.time-travel-content {
+  padding: 2rem;
+  text-align: center;
+}
+
+.time-travel-content p {
+  margin: 0.5rem 0;
+  color: #aaa;
+}
+
+.time-travel-hint {
+  font-size: 0.875rem;
+  color: #888;
+  font-style: italic;
+  margin-top: 1rem;
+}
+

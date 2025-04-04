@@ -28,25 +28,43 @@ export default function TimeTravel({
   const playIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const socketRef = useRef<ReturnType<typeof getSocket> | null>(null);
 
-  // Load history from server
+  // Load history from server when active
   useEffect(() => {
+    if (!isActive) {
+      // Reset when inactive
+      setHistory([]);
+      setCurrentIndex(-1);
+      return;
+    }
+
     const socket = getSocket();
     socketRef.current = socket;
 
     const handleHistoryData = (data: { documentId: string; history: HistoryEntry[] }) => {
       if (data.documentId === documentId) {
+        console.log('[TimeTravel] ✅ Received history:', data.history.length, 'updates');
+        if (data.history.length > 0) {
+          console.log('[TimeTravel] History timestamps:', data.history.map(h => new Date(h.timestamp).toLocaleTimeString()));
+        }
         setHistory(data.history);
-        setCurrentIndex(data.history.length - 1);
+        if (data.history.length > 0) {
+          setCurrentIndex(data.history.length - 1);
+        } else {
+          setCurrentIndex(-1);
+        }
+      } else {
+        console.log('[TimeTravel] ⚠️ Received history for wrong document:', data.documentId, 'expected:', documentId);
       }
     };
 
     socket.on('history-data', handleHistoryData);
+    console.log('[TimeTravel] 📤 Requesting history for document:', documentId);
     socket.emit('get-history', documentId);
 
     return () => {
       socket.off('history-data', handleHistoryData);
     };
-  }, [documentId]);
+  }, [documentId, isActive]);
 
   // Replay document state up to a specific index
   const replayToIndex = (index: number) => {
@@ -120,8 +138,29 @@ export default function TimeTravel({
     };
   }, []);
 
-  if (!isActive || history.length === 0) {
+  if (!isActive) {
     return null;
+  }
+
+  // Show message if no history yet
+  if (history.length === 0) {
+    return (
+      <div className="time-travel-panel">
+        <div className="time-travel-header">
+          <h3>Time Travel Debugging</h3>
+          <button onClick={onToggle} className="close-btn">
+            ×
+          </button>
+        </div>
+        <div className="time-travel-content">
+          <p>No history yet. Start typing to see document history!</p>
+          <p className="time-travel-hint">
+            The Time Travel feature lets you scrub through all document changes
+            to see how the document evolved over time.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   const maxIndex = history.length - 1;

@@ -111,6 +111,15 @@ io.on('connection', (socket) => {
   // Handle time travel history requests
   socket.on('get-history', (documentId: string) => {
     const history = getHistory(documentId);
+    console.log(`[Server] 📤 Sending history for document ${documentId}: ${history.length} updates`);
+    
+    if (history.length === 0) {
+      console.log(`[Server] ⚠️ No history found for document ${documentId}`);
+      console.log(`[Server] Make sure updates are being saved (check addToHistory calls)`);
+    } else {
+      console.log(`[Server] History timestamps:`, history.map(h => new Date(h.timestamp).toLocaleTimeString()));
+    }
+    
     // Convert Uint8Array to base64 for JSON serialization
     const serializedHistory = history.map((update) => ({
       documentId: update.documentId,
