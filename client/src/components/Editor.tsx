@@ -5,6 +5,7 @@ interface EditorProps {
   value: string;
   onChange: (value: string) => void;
   onCursorChange?: (position: number) => void;
+  onSelectionChange?: (selection: { start: number; end: number }) => void;
   onInput?: (e: React.FormEvent<HTMLTextAreaElement>) => void;
   readOnly?: boolean;
 }
@@ -17,6 +18,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
   value,
   onChange,
   onCursorChange,
+  onSelectionChange,
   onInput,
   readOnly = false,
 }, ref) => {
@@ -77,9 +79,23 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
   };
 
   const handleSelectionChange = () => {
-    if (textareaRef.current && onCursorChange) {
-      const position = textareaRef.current.selectionStart;
-      onCursorChange(position);
+    if (!textareaRef.current) return;
+    
+    const textarea = textareaRef.current;
+    const selectionStart = textarea.selectionStart;
+    const selectionEnd = textarea.selectionEnd;
+    
+    // Notify cursor change (for backward compatibility)
+    if (onCursorChange) {
+      onCursorChange(selectionStart);
+    }
+    
+    // Notify selection change (new feature)
+    if (onSelectionChange) {
+      onSelectionChange({
+        start: selectionStart,
+        end: selectionEnd,
+      });
     }
   };
 

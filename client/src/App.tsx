@@ -11,6 +11,7 @@ import './App.css';
 function App() {
   const documentId = 'default';
   const [localCursorPosition, setLocalCursorPosition] = useState<number | null>(null);
+  const [localSelection, setLocalSelection] = useState<{ start: number; end: number } | null>(null);
   const [isTimeTravelActive, setIsTimeTravelActive] = useState(false);
   const [replayText, setReplayText] = useState<string | null>(null);
   const editorRef = useRef<EditorHandle>(null);
@@ -83,6 +84,11 @@ function App() {
               if (!isTimeTravelActive) {
                 setLocalCursorPosition(position);
                 updateTextareaRef();
+              }
+            }}
+            onSelectionChange={(selection) => {
+              if (!isTimeTravelActive) {
+                setLocalSelection(selection);
               }
             }}
             readOnly={isTimeTravelActive}
