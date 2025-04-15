@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Editor, { EditorHandle } from './components/Editor';
 import CursorOverlay from './components/CursorOverlay';
+import SelectionOverlay from './components/SelectionOverlay';
 import TimeTravel from './components/TimeTravel';
 import ConnectionStatus from './components/ConnectionStatus';
 import UserList from './components/UserList';
@@ -96,11 +97,18 @@ function App() {
             readOnly={isTimeTravelActive}
           />
           {!isTimeTravelActive && (
-            <CursorOverlay
-              text={text}
-              cursors={remoteCursors}
-              textareaRef={textareaRef}
-            />
+            <>
+              <SelectionOverlay
+                text={text}
+                selections={remoteSelections}
+                textareaRef={textareaRef}
+              />
+              <CursorOverlay
+                text={text}
+                cursors={remoteCursors}
+                textareaRef={textareaRef}
+              />
+            </>
           )}
         </div>
         <UserList documentId={documentId} />
