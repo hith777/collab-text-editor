@@ -6,6 +6,7 @@ import ConnectionStatus from './components/ConnectionStatus';
 import UserList from './components/UserList';
 import { useYjs } from './hooks/useYjs';
 import { useCursorTracking } from './hooks/useCursorTracking';
+import { useSelectionTracking } from './hooks/useSelectionTracking';
 import './App.css';
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
   });
 
   const remoteCursors = useCursorTracking(documentId, localCursorPosition);
+  const remoteSelections = useSelectionTracking(documentId, localSelection);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 

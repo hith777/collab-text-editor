@@ -12,3 +12,11 @@ export interface CursorPosition {
   timestamp: number;
 }
 
+export interface TextSelection {
+  userId: string;
+  documentId: string;
+  start: number;
+  end: number;
+  timestamp: number;
+}
+

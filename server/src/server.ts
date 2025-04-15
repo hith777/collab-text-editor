@@ -4,7 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import { handleYjsSync, setupRedisSubscriber, setIoInstance } from './yjs/syncHandler.js';
 import { redisPublisher, REDIS_CHANNELS } from './redis.js';
-import { CursorPosition } from './types.js';
+import { CursorPosition, TextSelection } from './types.js';
 import { getHistory } from './yjs/documentStore.js';
 import {
   addUserSession,
@@ -104,6 +104,36 @@ io.on('connection', (socket) => {
         JSON.stringify(cursorPosition)
       ).catch((err) => {
         console.warn('[Redis] Failed to publish cursor update:', err.message);
+      });
+    }
+  });
+
+  // Handle text selection updates
+  socket.on('selection-update', (data: { documentId: string; start: number; end: number }) => {
+    const persistentUserId = (socket as any).persistentUserId || socket.id;
+    const textSelection: TextSelection = {
+      userId: persistentUserId,
+      documentId: data.documentId,
+      start: data.start,
+      end: data.end,
+      timestamp: Date.now(),
+    };
+
+    // Broadcast selection update to other clients in the same document room
+    socket.to(`document:${data.documentId}`).emit('selection-update', {
+      userId: persistentUserId,
+      start: data.start,
+      end: data.end,
+      timestamp: textSelection.timestamp,
+    });
+
+    // Also publish to Redis for multi-server support (if available)
+    if (redisPublisher) {
+      redisPublisher.publish(
+        REDIS_CHANNELS.CURSOR_UPDATE, // Reuse cursor channel for now
+        JSON.stringify(textSelection)
+      ).catch((err) => {
+        console.warn('[Redis] Failed to publish selection update:', err.message);
       });
     }
   });
