@@ -92,6 +92,12 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
     
     // Notify selection change (new feature)
     if (onSelectionChange) {
+      console.log('[Editor] Selection changed:', {
+        start: selectionStart,
+        end: selectionEnd,
+        length: selectionEnd - selectionStart,
+        selectedText: textarea.value.substring(selectionStart, selectionEnd),
+      });
       onSelectionChange({
         start: selectionStart,
         end: selectionEnd,
@@ -102,17 +108,38 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
   useEffect(() => {
     const textarea = textareaRef.current;
     if (textarea) {
-      textarea.addEventListener('selectionchange', handleSelectionChange);
+      // Listen for selection changes via multiple events
+      // mouseup: when user finishes selecting with mouse
+      // mousemove: when user is dragging to select (throttled)
+      // keyup: when user selects with keyboard (Shift+Arrow, etc.)
+      // click: when user clicks (might change selection)
+      
+      let mouseMoveTimeout: NodeJS.Timeout | null = null;
+      
+      const handleMouseMove = () => {
+        if (mouseMoveTimeout) clearTimeout(mouseMoveTimeout);
+        mouseMoveTimeout = setTimeout(() => {
+          handleSelectionChange();
+        }, 50); // Throttle mousemove
+      };
+
+      textarea.addEventListener('mouseup', handleSelectionChange);
+      textarea.addEventListener('mousemove', handleMouseMove);
       textarea.addEventListener('keyup', handleSelectionChange);
       textarea.addEventListener('click', handleSelectionChange);
+      // onSelect is already handled via the onSelect prop, but add it here too for safety
+      textarea.addEventListener('select', handleSelectionChange);
 
       return () => {
-        textarea.removeEventListener('selectionchange', handleSelectionChange);
+        if (mouseMoveTimeout) clearTimeout(mouseMoveTimeout);
+        textarea.removeEventListener('mouseup', handleSelectionChange);
+        textarea.removeEventListener('mousemove', handleMouseMove);
         textarea.removeEventListener('keyup', handleSelectionChange);
         textarea.removeEventListener('click', handleSelectionChange);
+        textarea.removeEventListener('select', handleSelectionChange);
       };
     }
-  }, [onCursorChange]);
+  }, [onCursorChange, onSelectionChange]);
 
   return (
     <div className="editor-container">

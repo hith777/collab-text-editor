@@ -24,6 +24,11 @@ function App() {
 
   const remoteCursors = useCursorTracking(documentId, localCursorPosition);
   const remoteSelections = useSelectionTracking(documentId, localSelection);
+  
+  // Debug: Log remote selections
+  useEffect(() => {
+    console.log('[App] Remote selections updated:', remoteSelections.length, remoteSelections);
+  }, [remoteSelections]);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 

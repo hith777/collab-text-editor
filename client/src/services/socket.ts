@@ -24,9 +24,10 @@ export function getSocket(): Socket {
       timeout: 20000, // 20 second timeout
       autoConnect: true, // Automatically connect
       path: '/socket.io', // Socket.io path
-      // Send persistent user ID as auth data
+      // Send persistent user ID as auth data (use both keys for compatibility)
       auth: {
-        persistentUserId,
+        userId: persistentUserId, // Server expects 'userId'
+        persistentUserId, // Also send as persistentUserId
       },
     });
 
@@ -52,6 +53,16 @@ export function getSocket(): Socket {
 
     socket.on('yjs-sync', () => {
       console.log('[Socket] 🔄 Received yjs-sync');
+    });
+
+    socket.on('selection-update', (data) => {
+      console.log('[Socket] 📥 Received selection-update event at socket level:', data);
+      console.log('[Socket] Event details:', {
+        userId: data.userId,
+        start: data.start,
+        end: data.end,
+        timestamp: data.timestamp,
+      });
     });
   }
 

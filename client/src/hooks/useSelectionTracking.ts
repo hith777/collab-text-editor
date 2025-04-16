@@ -44,7 +44,16 @@ export function useSelectionTracking(
   // Send selection to server
   const sendSelection = useCallback(
     (selection: { start: number; end: number }) => {
-      if (!socketRef.current) return;
+      if (!socketRef.current) {
+        console.log('[Selection] Cannot send - socket not available');
+        return;
+      }
+      
+      // Don't send cursor positions (start === end), only actual selections
+      if (selection.start === selection.end) {
+        console.log('[Selection] Skipping cursor position (start === end)');
+        return;
+      }
       
       // Only send if selection actually changed
       const lastSelection = lastSentSelectionRef.current;
@@ -53,8 +62,15 @@ export function useSelectionTracking(
         lastSelection.start === selection.start &&
         lastSelection.end === selection.end
       ) {
+        console.log('[Selection] Skipping - selection unchanged');
         return;
       }
+
+      console.log('[Selection] 📤 Sending selection:', {
+        start: selection.start,
+        end: selection.end,
+        length: selection.end - selection.start,
+      });
 
       socketRef.current.emit('selection-update', {
         documentId,
@@ -69,9 +85,14 @@ export function useSelectionTracking(
 
   // Set up socket listeners
   useEffect(() => {
+    console.log('[Selection] 🔄 useEffect running for documentId:', documentId);
     const socket = getSocket();
     socketRef.current = socket;
-
+    
+    console.log('[Selection] Setting up listener, socket connected:', socket.connected);
+    console.log('[Selection] Socket ID:', socket.id);
+    console.log('[Selection] Document ID:', documentId);
+    
     // Handle selection updates from other users
     const handleSelectionUpdate = (data: {
       userId: string;
@@ -79,12 +100,44 @@ export function useSelectionTracking(
       end: number;
       timestamp: number;
     }) => {
+      console.log('[Selection] 📥 Received selection update in hook:', data);
+      console.log('[Selection] Full event data:', JSON.stringify(data));
+      
       // Don't show our own selection
       const currentUserId = getOrCreateUserId();
-      if (data.userId === currentUserId) return;
+      console.log('[Selection] Comparing user IDs:', {
+        received: data.userId,
+        current: currentUserId,
+        match: data.userId === currentUserId,
+      });
+      if (data.userId === currentUserId) {
+        console.log('[Selection] Ignoring own selection');
+        return;
+      }
 
       // Only show selections (not just cursor positions)
-      if (data.start === data.end) return;
+      if (data.start === data.end) {
+        console.log('[Selection] Ignoring cursor position (start === end)');
+        return;
+      }
+
+      // Handle deselection (start === -1 means clear)
+      if (data.start === -1 || data.end === -1) {
+        console.log('[Selection] Clearing selection for user:', data.userId);
+        setRemoteSelections((prev) => {
+          const newMap = new Map(prev);
+          newMap.delete(data.userId);
+          return newMap;
+        });
+        return;
+      }
+
+      console.log('[Selection] ✅ Adding remote selection:', {
+        userId: data.userId,
+        start: data.start,
+        end: data.end,
+        length: data.end - data.start,
+      });
 
       setRemoteSelections((prev) => {
         const newMap = new Map(prev);
@@ -94,6 +147,7 @@ export function useSelectionTracking(
           end: data.end,
           color: getUserColor(data.userId),
         });
+        console.log('[Selection] Current remote selections:', Array.from(newMap.keys()));
         return newMap;
       });
 
@@ -106,13 +160,37 @@ export function useSelectionTracking(
         });
       }, 5000);
     };
-
-    socket.on('selection-update', handleSelectionUpdate);
+    
+    // Wait for socket to be connected before setting up listener
+    const setupListener = () => {
+      if (!socket.connected) {
+        console.log('[Selection] Socket not connected, waiting...');
+        socket.once('connect', setupListener);
+        return;
+      }
+      
+      console.log('[Selection] Socket is connected, setting up listener');
+      
+      // Check if listener is already registered
+      const hasListener = socket.hasListeners('selection-update');
+      console.log('[Selection] Has existing listeners:', hasListener);
+      
+      socket.on('selection-update', handleSelectionUpdate);
+      
+      // Verify listener was added
+      const hasListenerAfter = socket.hasListeners('selection-update');
+      console.log('[Selection] ✅ Listener set up for selection-update events. Has listeners:', hasListenerAfter);
+      console.log('[Selection] Listener count:', socket.listeners('selection-update').length);
+    };
+    
+    setupListener();
 
     return () => {
+      console.log('[Selection] Cleaning up listener');
       socket.off('selection-update', handleSelectionUpdate);
+      socket.off('connect', setupListener);
     };
-  }, [getUserColor]);
+  }, [documentId]);
 
   // Send local selection updates (throttled)
   useEffect(() => {
@@ -120,6 +198,7 @@ export function useSelectionTracking(
       // Clear selection if user deselects
       if (lastSentSelectionRef.current) {
         const socket = getSocket();
+        console.log('[Selection] Clearing selection (user deselected)');
         socket.emit('selection-update', {
           documentId,
           start: -1,
@@ -127,6 +206,12 @@ export function useSelectionTracking(
         });
         lastSentSelectionRef.current = null;
       }
+      return;
+    }
+
+    // Don't send cursor positions (start === end)
+    if (localSelection.start === localSelection.end) {
+      console.log('[Selection] Not sending cursor position (start === end)');
       return;
     }
 

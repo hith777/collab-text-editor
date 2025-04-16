@@ -111,6 +111,13 @@ io.on('connection', (socket) => {
   // Handle text selection updates
   socket.on('selection-update', (data: { documentId: string; start: number; end: number }) => {
     const persistentUserId = (socket as any).persistentUserId || socket.id;
+    console.log(`[Server] 📥 Received selection-update from ${persistentUserId}:`, {
+      documentId: data.documentId,
+      start: data.start,
+      end: data.end,
+      length: data.end - data.start,
+    });
+
     const textSelection: TextSelection = {
       userId: persistentUserId,
       documentId: data.documentId,
@@ -120,7 +127,12 @@ io.on('connection', (socket) => {
     };
 
     // Broadcast selection update to other clients in the same document room
-    socket.to(`document:${data.documentId}`).emit('selection-update', {
+    const room = `document:${data.documentId}`;
+    const clientsInRoom = Array.from(io.sockets.adapter.rooms.get(room) || []);
+    const otherClients = clientsInRoom.filter(id => id !== socket.id);
+    console.log(`[Server] 📤 Broadcasting selection to ${otherClients.length} other clients in ${room}`);
+
+    socket.to(room).emit('selection-update', {
       userId: persistentUserId,
       start: data.start,
       end: data.end,
