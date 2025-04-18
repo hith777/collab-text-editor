@@ -13,6 +13,9 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
   const yTextRef = useRef<Y.Text | null>(null);
   const socketRef = useRef<ReturnType<typeof getSocket> | null>(null);
   const serverOriginRef = useRef<object>({});
+  const undoManagerRef = useRef<Y.UndoManager | null>(null);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   // Initialize Yjs document and Socket.io connection
   useEffect(() => {
@@ -26,6 +29,27 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     yTextRef.current = yText;
     socketRef.current = socket;
     serverOriginRef.current = serverOrigin;
+
+    // Set up undo manager for the Y.Text
+    // Only track changes from local origin (not server updates)
+    const undoManager = new Y.UndoManager(yText, {
+      trackedOrigins: new Set([null, undefined]), // Only track local changes (null/undefined origin)
+    });
+    undoManagerRef.current = undoManager;
+    
+    // Track undo/redo state
+    const updateUndoRedoState = () => {
+      setCanUndo(undoManager.undoStack.length > 0);
+      setCanRedo(undoManager.redoStack.length > 0);
+    };
+    
+    // Listen for undo/redo stack changes
+    undoManager.on('stack-item-added', updateUndoRedoState);
+    undoManager.on('stack-item-popped', updateUndoRedoState);
+    undoManager.on('stack-cleared', updateUndoRedoState);
+    
+    // Initial state
+    updateUndoRedoState();
 
     // Set initial text value
     setText(yText.toString());
@@ -193,6 +217,9 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
       socket.off('yjs-update', handleYjsUpdate);
       socket.off('yjs-sync', handleYjsSync);
       doc.off('update', handleYjsUpdateEvent);
+      undoManager.off('stack-item-added', updateUndoRedoState);
+      undoManager.off('stack-item-popped', updateUndoRedoState);
+      undoManager.off('stack-cleared', updateUndoRedoState);
       doc.destroy();
     };
   }, [documentId, onUpdate]);
@@ -340,16 +367,36 @@ export function useYjs({ documentId = 'default', onUpdate }: UseYjsOptions = {})
     }
   }, []);
 
-  return {
-    text,
-    doc: docRef.current,
-    yText: yTextRef.current,
-    updateText,
-    handleInput,
-    insert,
-    delete: deleteText,
-    getUpdate,
-    applyUpdate,
-  };
-}
+    // Undo function
+    const undo = useCallback(() => {
+      if (undoManagerRef.current && canUndo) {
+        undoManagerRef.current.undo();
+        console.log('[Yjs] Undo performed');
+      }
+    }, [canUndo]);
+
+    // Redo function
+    const redo = useCallback(() => {
+      if (undoManagerRef.current && canRedo) {
+        undoManagerRef.current.redo();
+        console.log('[Yjs] Redo performed');
+      }
+    }, [canRedo]);
+
+    return {
+      text,
+      doc: docRef.current,
+      yText: yTextRef.current,
+      updateText,
+      handleInput,
+      insert,
+      delete: deleteText,
+      getUpdate,
+      applyUpdate,
+      undo,
+      redo,
+      canUndo,
+      canRedo,
+    };
+  }
 
