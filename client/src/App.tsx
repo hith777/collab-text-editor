@@ -18,7 +18,7 @@ function App() {
   const [replayText, setReplayText] = useState<string | null>(null);
   const editorRef = useRef<EditorHandle>(null);
   
-  const { text, updateText, handleInput } = useYjs({
+  const { text, updateText, handleInput, undo, redo, canUndo, canRedo } = useYjs({
     documentId,
   });
 
@@ -63,24 +63,72 @@ function App() {
     });
   };
 
-  // Use replay text when in time travel mode, otherwise use live text
-  const displayText = isTimeTravelActive && replayText !== null ? replayText : text;
+    // Use replay text when in time travel mode, otherwise use live text
+    const displayText = isTimeTravelActive && replayText !== null ? replayText : text;
 
-  return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Collaborative Editor</h1>
-        <div className="header-controls">
-          <ConnectionStatus />
-          <button
-            onClick={toggleTimeTravel}
-            className={`time-travel-toggle ${isTimeTravelActive ? 'active' : ''}`}
-            title="Toggle Time Travel Debugging"
-          >
-            ⏱ Time Travel
-          </button>
-        </div>
-      </header>
+    // Handle keyboard shortcuts for undo/redo
+    useEffect(() => {
+      const handleKeyDown = (e: KeyboardEvent) => {
+        // Ctrl+Z or Cmd+Z for undo
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          if (canUndo && !isTimeTravelActive) {
+            undo();
+          }
+        }
+        // Ctrl+Shift+Z or Ctrl+Y or Cmd+Shift+Z or Cmd+Y for redo
+        if (
+          ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z') ||
+          ((e.ctrlKey || e.metaKey) && e.key === 'y')
+        ) {
+          e.preventDefault();
+          if (canRedo && !isTimeTravelActive) {
+            redo();
+          }
+        }
+      };
+
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }, [canUndo, canRedo, undo, redo, isTimeTravelActive]);
+
+    return (
+      <div className="app">
+        <header className="app-header">
+          <h1>Collaborative Editor</h1>
+          <div className="header-controls">
+            <ConnectionStatus />
+            {!isTimeTravelActive && (
+              <div className="undo-redo-controls">
+                <button
+                  onClick={undo}
+                  disabled={!canUndo}
+                  className="undo-btn"
+                  title="Undo (Ctrl+Z)"
+                >
+                  ↶ Undo
+                </button>
+                <button
+                  onClick={redo}
+                  disabled={!canRedo}
+                  className="redo-btn"
+                  title="Redo (Ctrl+Shift+Z or Ctrl+Y)"
+                >
+                  ↷ Redo
+                </button>
+              </div>
+            )}
+            <button
+              onClick={toggleTimeTravel}
+              className={`time-travel-toggle ${isTimeTravelActive ? 'active' : ''}`}
+              title="Toggle Time Travel Debugging"
+            >
+              ⏱ Time Travel
+            </button>
+          </div>
+        </header>
       <main className="app-main">
         <div style={{ position: 'relative', flex: 1 }}>
           <Editor

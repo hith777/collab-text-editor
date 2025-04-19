@@ -10,6 +10,44 @@
   gap: 1rem;
 }
 
+.undo-redo-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 0.5rem;
+  padding-right: 0.5rem;
+  border-right: 1px solid #ddd;
+}
+
+.undo-btn,
+.redo-btn {
+  padding: 0.5rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #333;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+}
+
+.undo-btn:hover:not(:disabled),
+.redo-btn:hover:not(:disabled) {
+  background-color: #f5f5f5;
+  border-color: #bbb;
+}
+
+.undo-btn:disabled,
+.redo-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.undo-btn:active:not(:disabled),
+.redo-btn:active:not(:disabled) {
+  background-color: #e8e8e8;
+}
+
 .time-travel-toggle {
   background-color: #4ECDC4;
   border: none;
