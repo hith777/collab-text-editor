@@ -8,6 +8,7 @@ import UserList from './components/UserList';
 import { useYjs } from './hooks/useYjs';
 import { useCursorTracking } from './hooks/useCursorTracking';
 import { useSelectionTracking } from './hooks/useSelectionTracking';
+import { exportAsText, exportAsMarkdown } from './utils/export';
 import './App.css';
 
 function App() {
@@ -63,10 +64,23 @@ function App() {
     });
   };
 
-    // Use replay text when in time travel mode, otherwise use live text
-    const displayText = isTimeTravelActive && replayText !== null ? replayText : text;
+  // Use replay text when in time travel mode, otherwise use live text
+  const displayText = isTimeTravelActive && replayText !== null ? replayText : text;
 
-    // Handle keyboard shortcuts for undo/redo
+  // Handle export functionality
+  const handleExport = (format: 'txt' | 'md' = 'txt') => {
+    const contentToExport = displayText;
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+    const filename = `collaborative-editor-${timestamp}`;
+    
+    if (format === 'md') {
+      exportAsMarkdown(contentToExport, filename);
+    } else {
+      exportAsText(contentToExport, filename);
+    }
+  };
+
+  // Handle keyboard shortcuts for undo/redo
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
         // Ctrl+Z or Cmd+Z for undo
@@ -101,24 +115,35 @@ function App() {
           <div className="header-controls">
             <ConnectionStatus />
             {!isTimeTravelActive && (
-              <div className="undo-redo-controls">
-                <button
-                  onClick={undo}
-                  disabled={!canUndo}
-                  className="undo-btn"
-                  title="Undo (Ctrl+Z)"
-                >
-                  ↶ Undo
-                </button>
-                <button
-                  onClick={redo}
-                  disabled={!canRedo}
-                  className="redo-btn"
-                  title="Redo (Ctrl+Shift+Z or Ctrl+Y)"
-                >
-                  ↷ Redo
-                </button>
-              </div>
+              <>
+                <div className="undo-redo-controls">
+                  <button
+                    onClick={undo}
+                    disabled={!canUndo}
+                    className="undo-btn"
+                    title="Undo (Ctrl+Z)"
+                  >
+                    ↶ Undo
+                  </button>
+                  <button
+                    onClick={redo}
+                    disabled={!canRedo}
+                    className="redo-btn"
+                    title="Redo (Ctrl+Shift+Z or Ctrl+Y)"
+                  >
+                    ↷ Redo
+                  </button>
+                </div>
+                <div className="export-controls">
+                  <button
+                    onClick={() => handleExport('txt')}
+                    className="export-btn"
+                    title="Export as Text File"
+                  >
+                    ⬇ Export
+                  </button>
+                </div>
+              </>
             )}
             <button
               onClick={toggleTimeTravel}
