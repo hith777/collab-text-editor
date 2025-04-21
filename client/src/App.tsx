@@ -69,7 +69,14 @@ function App() {
 
   // Handle export functionality
   const handleExport = (format: 'txt' | 'md' = 'txt') => {
-    const contentToExport = displayText;
+    const contentToExport = displayText.trim();
+    
+    // Don't export if content is empty
+    if (!contentToExport) {
+      alert('Cannot export empty document');
+      return;
+    }
+    
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
     const filename = `collaborative-editor-${timestamp}`;
     
@@ -176,8 +183,9 @@ function App() {
                   </button>
                   <button
                     onClick={() => handleExport('txt')}
+                    disabled={!text.trim()}
                     className="export-btn"
-                    title="Export as Text File"
+                    title={text.trim() ? "Export as Text File" : "Cannot export empty document"}
                   >
                     ⬇ Export
                   </button>

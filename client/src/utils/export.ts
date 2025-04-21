@@ -95,18 +95,40 @@ export function readFileAsText(file: File): Promise<string> {
     const reader = new FileReader();
     
     reader.onload = (e) => {
-      if (e.target?.result && typeof e.target.result === 'string') {
-        resolve(e.target.result);
+      const result = e.target?.result;
+      if (result === null || result === undefined) {
+        reject(new Error('Failed to read file: result is null or undefined'));
+        return;
+      }
+      
+      // Handle both string and ArrayBuffer results
+      if (typeof result === 'string') {
+        resolve(result);
+      } else if (result instanceof ArrayBuffer) {
+        // Convert ArrayBuffer to string
+        const decoder = new TextDecoder('utf-8');
+        const text = decoder.decode(result);
+        resolve(text);
       } else {
-        reject(new Error('Failed to read file as text'));
+        // Try to convert to string
+        try {
+          resolve(String(result));
+        } catch (error) {
+          reject(new Error('Failed to convert file content to text'));
+        }
       }
     };
     
-    reader.onerror = () => {
-      reject(new Error('Error reading file'));
+    reader.onerror = (error) => {
+      reject(new Error(`Error reading file: ${error}`));
     };
     
-    reader.readAsText(file);
+    reader.onabort = () => {
+      reject(new Error('File reading was aborted'));
+    };
+    
+    // Read as text with UTF-8 encoding
+    reader.readAsText(file, 'UTF-8');
   });
 }
 

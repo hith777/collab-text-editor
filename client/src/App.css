@@ -80,6 +80,16 @@
   background-color: #e8e8e8;
 }
 
+.export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.export-btn:hover:disabled {
+  background-color: #fff;
+  border-color: #ddd;
+}
+
 .time-travel-toggle {
   background-color: #4ECDC4;
   border: none;
