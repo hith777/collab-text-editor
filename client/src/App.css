@@ -57,6 +57,7 @@
   border-right: 1px solid #ddd;
 }
 
+.import-btn,
 .export-btn {
   padding: 0.5rem 1rem;
   border: 1px solid #ddd;
@@ -68,11 +69,13 @@
   transition: all 0.2s;
 }
 
+.import-btn:hover,
 .export-btn:hover {
   background-color: #f5f5f5;
   border-color: #bbb;
 }
 
+.import-btn:active,
 .export-btn:active {
   background-color: #e8e8e8;
 }

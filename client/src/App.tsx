@@ -8,7 +8,7 @@ import UserList from './components/UserList';
 import { useYjs } from './hooks/useYjs';
 import { useCursorTracking } from './hooks/useCursorTracking';
 import { useSelectionTracking } from './hooks/useSelectionTracking';
-import { exportAsText, exportAsMarkdown } from './utils/export';
+import { exportAsText, exportAsMarkdown, triggerFileInput, importFile } from './utils/export';
 import './App.css';
 
 function App() {
@@ -80,6 +80,38 @@ function App() {
     }
   };
 
+  // Handle import functionality
+  const handleImport = async () => {
+    if (isTimeTravelActive) {
+      alert('Cannot import while Time Travel mode is active');
+      return;
+    }
+
+    try {
+      const file = await triggerFileInput('.txt,.md,.json,text/*');
+      if (!file) {
+        return; // User cancelled
+      }
+
+      const result = await importFile(file);
+      console.log('[Import] File imported:', {
+        filename: result.filename,
+        fileType: result.fileType,
+        contentLength: result.content.length,
+      });
+
+      // Update the document with imported content
+      // Use updateText to replace the entire document
+      updateText(result.content);
+      
+      // Show success message
+      alert(`Successfully imported "${result.filename}" (${result.content.length} characters)`);
+    } catch (error) {
+      console.error('[Import] Error importing file:', error);
+      alert('Error importing file. Please try again.');
+    }
+  };
+
   // Handle keyboard shortcuts for undo/redo
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -135,6 +167,13 @@ function App() {
                   </button>
                 </div>
                 <div className="export-controls">
+                  <button
+                    onClick={() => handleImport()}
+                    className="import-btn"
+                    title="Import File"
+                  >
+                    ⬆ Import
+                  </button>
                   <button
                     onClick={() => handleExport('txt')}
                     className="export-btn"
