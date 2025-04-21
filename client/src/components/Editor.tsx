@@ -12,6 +12,8 @@ interface EditorProps {
 
 export interface EditorHandle {
   getTextareaRef: () => HTMLTextAreaElement | null;
+  scrollToPosition: (position: number) => void;
+  selectText: (start: number, end: number) => void;
 }
 
 const Editor = forwardRef<EditorHandle, EditorProps>(({
@@ -27,6 +29,31 @@ const Editor = forwardRef<EditorHandle, EditorProps>(({
 
   useImperativeHandle(ref, () => ({
     getTextareaRef: () => textareaRef.current,
+    scrollToPosition: (position: number) => {
+      if (!textareaRef.current) return;
+      const textarea = textareaRef.current;
+      const textBefore = value.substring(0, position);
+      const lines = textBefore.split('\n');
+      const lineNumber = lines.length - 1;
+      const lineHeight = parseFloat(window.getComputedStyle(textarea).lineHeight) || 20;
+      const paddingTop = parseFloat(window.getComputedStyle(textarea).paddingTop) || 0;
+      const scrollTop = lineNumber * lineHeight + paddingTop - textarea.clientHeight / 2;
+      textarea.scrollTop = Math.max(0, scrollTop);
+    },
+    selectText: (start: number, end: number) => {
+      if (!textareaRef.current) return;
+      const textarea = textareaRef.current;
+      textarea.setSelectionRange(start, end);
+      textarea.focus();
+      // Scroll to selection
+      const textBefore = value.substring(0, start);
+      const lines = textBefore.split('\n');
+      const lineNumber = lines.length - 1;
+      const lineHeight = parseFloat(window.getComputedStyle(textarea).lineHeight) || 20;
+      const paddingTop = parseFloat(window.getComputedStyle(textarea).paddingTop) || 0;
+      const scrollTop = lineNumber * lineHeight + paddingTop - textarea.clientHeight / 2;
+      textarea.scrollTop = Math.max(0, scrollTop);
+    },
   }));
 
   // Track if we're updating from external source (Yjs) vs user input

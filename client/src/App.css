@@ -90,6 +90,27 @@
   border-color: #ddd;
 }
 
+.find-btn {
+  padding: 0.5rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #333;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+  margin-right: 0.5rem;
+}
+
+.find-btn:hover {
+  background-color: #f5f5f5;
+  border-color: #bbb;
+}
+
+.find-btn:active {
+  background-color: #e8e8e8;
+}
+
 .time-travel-toggle {
   background-color: #4ECDC4;
   border: none;

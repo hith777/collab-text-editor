@@ -1,10 +1,11 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import Editor, { EditorHandle } from './components/Editor';
 import CursorOverlay from './components/CursorOverlay';
 import SelectionOverlay from './components/SelectionOverlay';
 import TimeTravel from './components/TimeTravel';
 import ConnectionStatus from './components/ConnectionStatus';
 import UserList from './components/UserList';
+import FindReplace from './components/FindReplace';
 import { useYjs } from './hooks/useYjs';
 import { useCursorTracking } from './hooks/useCursorTracking';
 import { useSelectionTracking } from './hooks/useSelectionTracking';
@@ -17,6 +18,10 @@ function App() {
   const [localSelection, setLocalSelection] = useState<{ start: number; end: number } | null>(null);
   const [isTimeTravelActive, setIsTimeTravelActive] = useState(false);
   const [replayText, setReplayText] = useState<string | null>(null);
+  const [isFindReplaceOpen, setIsFindReplaceOpen] = useState(false);
+  const [showReplace, setShowReplace] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findOptions, setFindOptions] = useState({ matchCase: false, wholeWord: false });
   const editorRef = useRef<EditorHandle>(null);
   
   const { text, updateText, handleInput, undo, redo, canUndo, canRedo } = useYjs({
@@ -119,33 +124,53 @@ function App() {
     }
   };
 
-  // Handle keyboard shortcuts for undo/redo
-    useEffect(() => {
-      const handleKeyDown = (e: KeyboardEvent) => {
-        // Ctrl+Z or Cmd+Z for undo
-        if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-          e.preventDefault();
-          if (canUndo && !isTimeTravelActive) {
-            undo();
-          }
+  // Handle keyboard shortcuts for undo/redo and find
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+F or Cmd+F for find
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f' && !e.shiftKey) {
+        e.preventDefault();
+        if (!isTimeTravelActive) {
+          setIsFindReplaceOpen(true);
+          setShowReplace(false);
         }
-        // Ctrl+Shift+Z or Ctrl+Y or Cmd+Shift+Z or Cmd+Y for redo
-        if (
-          ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z') ||
-          ((e.ctrlKey || e.metaKey) && e.key === 'y')
-        ) {
-          e.preventDefault();
-          if (canRedo && !isTimeTravelActive) {
-            redo();
-          }
-        }
-      };
+        return;
+      }
 
-      window.addEventListener('keydown', handleKeyDown);
-      return () => {
-        window.removeEventListener('keydown', handleKeyDown);
-      };
-    }, [canUndo, canRedo, undo, redo, isTimeTravelActive]);
+      // Ctrl+H or Cmd+H for find and replace
+      if ((e.ctrlKey || e.metaKey) && e.key === 'h' && !e.shiftKey) {
+        e.preventDefault();
+        if (!isTimeTravelActive) {
+          setIsFindReplaceOpen(true);
+          setShowReplace(true);
+        }
+        return;
+      }
+
+      // Ctrl+Z or Cmd+Z for undo
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        if (canUndo && !isTimeTravelActive && !isFindReplaceOpen) {
+          undo();
+        }
+      }
+      // Ctrl+Shift+Z or Ctrl+Y or Cmd+Shift+Z or Cmd+Y for redo
+      if (
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z') ||
+        ((e.ctrlKey || e.metaKey) && e.key === 'y')
+      ) {
+        e.preventDefault();
+        if (canRedo && !isTimeTravelActive && !isFindReplaceOpen) {
+          redo();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [canUndo, canRedo, undo, redo, isTimeTravelActive, isFindReplaceOpen]);
 
     return (
       <div className="app">
@@ -190,6 +215,16 @@ function App() {
                     ⬇ Export
                   </button>
                 </div>
+                <button
+                  onClick={() => {
+                    setIsFindReplaceOpen(true);
+                    setShowReplace(false);
+                  }}
+                  className="find-btn"
+                  title="Find (Ctrl+F)"
+                >
+                  🔍 Find
+                </button>
               </>
             )}
             <button
@@ -244,6 +279,18 @@ function App() {
         isActive={isTimeTravelActive}
         onToggle={toggleTimeTravel}
       />
+      {isFindReplaceOpen && (
+        <FindReplace
+          text={text}
+          onFind={(query, matchCase, wholeWord, matchIndex) => handleFind(query, matchCase, wholeWord, matchIndex)}
+          onClose={() => {
+            setIsFindReplaceOpen(false);
+            setShowReplace(false);
+            setFindQuery('');
+          }}
+          showReplace={showReplace}
+        />
+      )}
     </div>
   );
 }
