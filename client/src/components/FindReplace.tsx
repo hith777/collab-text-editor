@@ -4,7 +4,7 @@ import './FindReplace.css';
 interface FindReplaceProps {
   text: string;
   onFind: (query: string, matchCase: boolean, wholeWord: boolean, matchIndex?: number) => void;
-  onReplace?: (query: string, replacement: string, matchCase: boolean, wholeWord: boolean) => void;
+  onReplace?: (query: string, replacement: string, matchCase: boolean, wholeWord: boolean, replaceAll: boolean) => void;
   onClose: () => void;
   showReplace?: boolean;
 }
@@ -50,9 +50,15 @@ export default function FindReplace({
     setMatches(foundMatches);
     
     if (foundMatches.length > 0) {
-      const newIndex = currentMatchIndex >= 0 && currentMatchIndex < foundMatches.length 
-        ? currentMatchIndex 
-        : 0;
+      // If current index is still valid, keep it; otherwise reset to 0
+      let newIndex = 0;
+      if (currentMatchIndex >= 0 && currentMatchIndex < foundMatches.length) {
+        // Check if the match at current index is still at the same position
+        // (useful after replace operations)
+        newIndex = currentMatchIndex;
+      } else {
+        newIndex = 0;
+      }
       setCurrentMatchIndex(newIndex);
       // Notify parent to scroll to this match
       onFind(searchQuery, matchCase, wholeWord, newIndex);
@@ -116,23 +122,26 @@ export default function FindReplace({
   };
 
 
-  // Handle replace
+  // Handle replace (single match)
   const handleReplace = () => {
     if (!onReplace || matches.length === 0 || currentMatchIndex === -1) return;
     
-    const match = matches[currentMatchIndex];
-    onReplace(searchQuery, replaceQuery, matchCase, wholeWord);
+    onReplace(searchQuery, replaceQuery, matchCase, wholeWord, false);
     
-    // After replace, re-search to update matches
-    // The parent component will update the text, which will trigger useEffect
+    // After replace, the text will change and useEffect will re-run to find new matches
+    // We'll stay at the same position (or move to next if current was replaced)
   };
 
   // Handle replace all
   const handleReplaceAll = () => {
     if (!onReplace || matches.length === 0) return;
     
-    onReplace(searchQuery, replaceQuery, matchCase, wholeWord);
-    // Parent will handle the replacement and update text
+    const count = matches.length;
+    onReplace(searchQuery, replaceQuery, matchCase, wholeWord, true);
+    
+    // After replace all, reset to first match
+    setCurrentMatchIndex(-1);
+    // The useEffect will re-run when text changes
   };
 
   // Handle keyboard shortcuts

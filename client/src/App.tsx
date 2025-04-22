@@ -124,6 +124,125 @@ function App() {
     }
   };
 
+  // Helper function to find all matches
+  const findAllMatches = useCallback((query: string, matchCase: boolean, wholeWord: boolean): Array<{ index: number; length: number }> => {
+    if (!query.trim()) return [];
+
+    const searchText = matchCase ? text : text.toLowerCase();
+    const searchQuery = matchCase ? query : query.toLowerCase();
+    const matches: Array<{ index: number; length: number }> = [];
+    let startIndex = 0;
+
+    while (true) {
+      let index = searchText.indexOf(searchQuery, startIndex);
+      if (index === -1) break;
+
+      if (wholeWord) {
+        // Check if it's a whole word
+        const before = index > 0 ? text[index - 1] : ' ';
+        const after = index + query.length < text.length ? text[index + query.length] : ' ';
+        const isWordChar = (char: string) => /[a-zA-Z0-9_]/.test(char);
+        if (isWordChar(before) || isWordChar(after)) {
+          startIndex = index + 1;
+          continue; // Not a whole word, skip
+        }
+      }
+
+      matches.push({ index, length: query.length });
+      startIndex = index + 1;
+    }
+
+    return matches;
+  }, [text]);
+
+  // Handle find functionality - scroll to and highlight matches
+  const handleFind = useCallback((query: string, matchCase: boolean, wholeWord: boolean, matchIndex?: number) => {
+    if (!query.trim() || !editorRef.current) {
+      return;
+    }
+
+    const matches = findAllMatches(query, matchCase, wholeWord);
+
+    // Scroll to specified match (or first match if none specified)
+    const targetIndex = matchIndex !== undefined && matchIndex >= 0 && matchIndex < matches.length 
+      ? matchIndex 
+      : matches.length > 0 ? 0 : -1;
+    
+    if (targetIndex >= 0 && editorRef.current) {
+      const match = matches[targetIndex];
+      editorRef.current.selectText(match.index, match.index + match.length);
+    }
+  }, [findAllMatches]);
+
+  // Handle replace functionality
+  const handleReplace = useCallback((query: string, replacement: string, matchCase: boolean, wholeWord: boolean, replaceAll: boolean = false) => {
+    if (!query.trim() || !editorRef.current) {
+      return;
+    }
+
+    const matches = findAllMatches(query, matchCase, wholeWord);
+    if (matches.length === 0) {
+      return;
+    }
+
+    if (replaceAll) {
+      // Replace all matches
+      let newText = text;
+      let offset = 0;
+
+      // Replace from end to start to maintain correct indices
+      for (let i = matches.length - 1; i >= 0; i--) {
+        const match = matches[i];
+        const before = newText.substring(0, match.index + offset);
+        const after = newText.substring(match.index + offset + match.length);
+        newText = before + replacement + after;
+        offset += replacement.length - match.length;
+      }
+
+      // Update document via Yjs
+      updateText(newText);
+    } else {
+      // Replace single match (current match)
+      // Find the current selection to determine which match to replace
+      const textarea = editorRef.current.getTextareaRef();
+      if (!textarea) return;
+
+      const selectionStart = textarea.selectionStart;
+      const selectionEnd = textarea.selectionEnd;
+      
+      // Find which match corresponds to the current selection
+      let matchToReplace = -1;
+      for (let i = 0; i < matches.length; i++) {
+        const match = matches[i];
+        if (selectionStart >= match.index && selectionStart < match.index + match.length) {
+          matchToReplace = i;
+          break;
+        }
+      }
+
+      if (matchToReplace === -1) {
+        // No match found at selection, use first match
+        matchToReplace = 0;
+      }
+
+      const match = matches[matchToReplace];
+      const before = text.substring(0, match.index);
+      const after = text.substring(match.index + match.length);
+      const newText = before + replacement + after;
+
+      // Update document via Yjs
+      updateText(newText);
+
+      // After replace, select the replacement text
+      setTimeout(() => {
+        if (editorRef.current) {
+          const newPosition = match.index + replacement.length;
+          editorRef.current.selectText(newPosition, newPosition);
+        }
+      }, 100);
+    }
+  }, [text, findAllMatches, updateText]);
+
   // Handle keyboard shortcuts for undo/redo and find
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -283,6 +402,7 @@ function App() {
         <FindReplace
           text={text}
           onFind={(query, matchCase, wholeWord, matchIndex) => handleFind(query, matchCase, wholeWord, matchIndex)}
+          onReplace={(query, replacement, matchCase, wholeWord, replaceAll) => handleReplace(query, replacement, matchCase, wholeWord, replaceAll)}
           onClose={() => {
             setIsFindReplaceOpen(false);
             setShowReplace(false);
