@@ -157,20 +157,34 @@ function App() {
 
   // Handle find functionality - scroll to and highlight matches
   const handleFind = useCallback((query: string, matchCase: boolean, wholeWord: boolean, matchIndex?: number) => {
-    if (!query.trim() || !editorRef.current) {
+    console.log('[App] handleFind called:', { query, matchCase, wholeWord, matchIndex, hasEditorRef: !!editorRef.current });
+    
+    if (!query.trim()) {
+      console.log('[App] Empty query, returning');
+      return;
+    }
+    
+    if (!editorRef.current) {
+      console.warn('[App] Editor ref not available');
       return;
     }
 
     const matches = findAllMatches(query, matchCase, wholeWord);
+    console.log('[App] Found matches:', matches.length, matches);
 
     // Scroll to specified match (or first match if none specified)
     const targetIndex = matchIndex !== undefined && matchIndex >= 0 && matchIndex < matches.length 
       ? matchIndex 
       : matches.length > 0 ? 0 : -1;
     
+    console.log('[App] Target index:', targetIndex);
+    
     if (targetIndex >= 0 && editorRef.current) {
       const match = matches[targetIndex];
+      console.log('[App] Selecting text at:', match.index, 'to', match.index + match.length);
       editorRef.current.selectText(match.index, match.index + match.length);
+    } else {
+      console.log('[App] No valid target index or editor ref');
     }
   }, [findAllMatches]);
 
@@ -336,6 +350,7 @@ function App() {
                 </div>
                 <button
                   onClick={() => {
+                    console.log('[App] Find button clicked');
                     setIsFindReplaceOpen(true);
                     setShowReplace(false);
                   }}
@@ -401,9 +416,10 @@ function App() {
       {isFindReplaceOpen && (
         <FindReplace
           text={text}
-          onFind={(query, matchCase, wholeWord, matchIndex) => handleFind(query, matchCase, wholeWord, matchIndex)}
-          onReplace={(query, replacement, matchCase, wholeWord, replaceAll) => handleReplace(query, replacement, matchCase, wholeWord, replaceAll)}
+          onFind={handleFind}
+          onReplace={handleReplace}
           onClose={() => {
+            console.log('[App] Closing find/replace panel');
             setIsFindReplaceOpen(false);
             setShowReplace(false);
             setFindQuery('');

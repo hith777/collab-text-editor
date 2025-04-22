@@ -29,16 +29,22 @@ export default function FindReplace({
   const [matches, setMatches] = useState<SearchMatch[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Focus search input when component mounts
+  // Focus search input when component mounts or when panel opens
   useEffect(() => {
+    console.log('[FindReplace] Component mounted/updated, focusing input');
     if (searchInputRef.current) {
       searchInputRef.current.focus();
       searchInputRef.current.select();
+      console.log('[FindReplace] Input focused');
+    } else {
+      console.warn('[FindReplace] Input ref not available');
     }
   }, []);
 
   // Perform search when query or options change
   useEffect(() => {
+    console.log('[FindReplace] Search effect triggered:', { searchQuery, matchCase, wholeWord, textLength: text.length });
+    
     if (!searchQuery.trim()) {
       setMatches([]);
       setCurrentMatchIndex(-1);
@@ -47,6 +53,7 @@ export default function FindReplace({
     }
 
     const foundMatches = findMatches(text, searchQuery, matchCase, wholeWord);
+    console.log('[FindReplace] Found matches:', foundMatches.length, foundMatches);
     setMatches(foundMatches);
     
     if (foundMatches.length > 0) {
@@ -60,6 +67,7 @@ export default function FindReplace({
         newIndex = 0;
       }
       setCurrentMatchIndex(newIndex);
+      console.log('[FindReplace] Setting match index to:', newIndex, 'out of', foundMatches.length);
       // Notify parent to scroll to this match
       onFind(searchQuery, matchCase, wholeWord, newIndex);
     } else {

@@ -1,134 +1,288 @@
 # Real-Time Collaborative Code Editor
 
-A real-time collaborative code editor built with CRDTs (Yjs), WebSockets (Socket.io), React, Node.js, and Redis.
+A real-time collaborative code editor built with React, Node.js, WebSockets, and CRDTs (Conflict-free Replicated Data Types). Multiple users can edit the same document simultaneously with real-time synchronization, cursor tracking, and advanced editing features.
 
 ## Features
 
-- **CRDT-based Collaboration**: Conflict-free replicated data types for seamless multi-user editing
-- **Real-time Synchronization**: WebSocket-based updates with Redis pub/sub for scalability
-- **Time Travel Debugging**: Scrub through document history to see every keystroke
-- **Live Cursor Positions**: See other users' cursors in real-time with color coding
+### Core Collaboration Features
+
+- **Real-Time Text Synchronization**: Multiple users can edit the same document simultaneously with changes synced in real-time using Yjs CRDTs
+- **Live Cursor Tracking**: See where other users are typing with colored cursor indicators
+- **Text Selection Highlighting**: View other users' text selections with color-coded highlights
+- **User List**: See all connected users with persistent user IDs and color assignments
+- **Connection Status**: Monitor WebSocket connection status in real-time
+
+### Editing Features
+
+- **Undo/Redo**: Full undo/redo functionality with keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y)
+- **Find and Replace**: 
+  - Find text with case-sensitive and whole-word options
+  - Navigate between matches with Previous/Next buttons or keyboard shortcuts
+  - Replace single matches or replace all matches
+  - Keyboard shortcuts: Ctrl+F (Find), Ctrl+H (Find & Replace), F3 (Next), Shift+F3 (Previous)
+- **Export/Import**: 
+  - Export document as text file (.txt) or markdown (.md)
+  - Import text files (.txt, .md, .json)
+  - Export disabled when document is empty
+
+### Debugging Features
+
+- **Time Travel Debugging**: Scrub through document history to see how the document evolved over time
+  - View all document updates in chronological order
+  - Playback controls for stepping through history
+  - Useful for debugging and understanding document changes
 
 ## Tech Stack
 
-- **Frontend**: React + TypeScript, Socket.io-client, Yjs
-- **Backend**: Node.js + Express + TypeScript, Socket.io, Redis (ioredis)
-- **Conflict Resolution**: Yjs (CRDT library)
+### Frontend
+- **React** with TypeScript
+- **Vite** for build tooling and development server
+- **Yjs** for CRDT-based conflict resolution
+- **Socket.io-client** for WebSocket communication
+
+### Backend
+- **Node.js** with Express
+- **Socket.io** for WebSocket server
+- **Yjs** for server-side document management
+- **Redis** (optional) for pub/sub messaging across multiple server instances
+
+### Architecture
+- **Monorepo** structure with separate client and server packages
+- **CRDTs** (Yjs) for automatic conflict resolution without operational transformation
+- **WebSocket** for low-latency real-time communication
+- **In-memory document store** with history tracking
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 18+
-- Redis server (for pub/sub)
+- Node.js (v16 or higher)
+- npm or yarn
+- Redis (optional, for multi-server deployments)
 
 ### Installation
 
+1. Clone the repository:
 ```bash
-npm run install:all
+git clone <repository-url>
+cd project-5
 ```
 
-### Development
-
-**Step 1: Start Redis** (if not already running)
+2. Install dependencies:
 ```bash
-# On macOS with Homebrew
-brew services start redis
-
-# Or run Redis directly
-redis-server
+npm install
 ```
 
-**Step 2: Start the application**
+This will install dependencies for both the client and server packages.
 
-Start both client and server:
+### Running the Application
 
+#### Development Mode
+
+Start both client and server concurrently:
 ```bash
 npm run dev
 ```
 
-Or run separately:
+This will:
+- Start the server on `http://localhost:3000`
+- Start the client development server on `http://localhost:5173`
+- Open the client in your browser automatically
 
+#### Manual Start
+
+Alternatively, you can start the client and server separately:
+
+**Terminal 1 - Server:**
 ```bash
-# Terminal 1: Server
-npm run dev:server
-
-# Terminal 2: Client
-npm run dev:client
+cd server
+npm run dev
 ```
 
-### Troubleshooting
+**Terminal 2 - Client:**
+```bash
+cd client
+npm run dev
+```
 
-**If you see "Connecting..." and it never connects:**
+### Building for Production
 
-1. **Check if the server is running:**
-   ```bash
-   # Check if server is responding
-   curl http://localhost:3000/health
-   
-   # Should return: {"status":"ok","timestamp":"..."}
-   ```
+Build both client and server:
+```bash
+npm run build
+```
 
-2. **Start the server if it's not running:**
-   ```bash
-   npm run dev:server
-   ```
+This will:
+- Build the React client to `client/dist`
+- Build the TypeScript server to `server/dist`
 
-3. **Check browser console** for connection errors:
-   - Open DevTools (F12 or Cmd+Option+I)
-   - Look for `[Socket]` logs
-   - Check for any red error messages
+### Running Production Build
 
-4. **Verify ports are available:**
-   - Server should be on port 3000
-   - Client should be on port 5173
-   - Make sure nothing else is using these ports
+After building, start the production server:
+```bash
+cd server
+npm start
+```
 
-**Redis is optional** - The app works without Redis, but Redis enables multi-server scaling.
+The server will serve the built client files and handle WebSocket connections.
 
-### Testing with Multiple Users
+## Usage
 
-To see real-time collaboration in action:
+### Opening the Editor
 
-1. **Start the server** (Redis is optional but recommended)
-   ```bash
-   npm run dev:server
-   ```
-   
-   You should see:
-   ```
-   [Server] Server running on http://localhost:3000
-   [Server] Socket.io ready for connections
-   ```
+1. Navigate to `http://localhost:5173` (development) or your production URL
+2. The editor will automatically connect to the server
+3. Start typing to see your changes sync in real-time
 
-2. **Open multiple browser windows/tabs** pointing to `http://localhost:5173`:
-   - Open 2-3 browser windows (or use incognito/private windows)
-   - Each window represents a different user
+### Testing Multi-User Collaboration
 
-3. **What you'll see:**
-   - **Live Cursors**: Each user's cursor appears as a colored caret with a label
-   - **Real-time Editing**: Type in one window and see changes instantly in others
-   - **User List**: See all connected users in the top-right corner
-   - **Connection Status**: Green dot = connected, yellow = connecting, red = disconnected
+1. Open the application in multiple browser tabs or windows
+2. Each tab represents a different user session
+3. Type in one tab and see changes appear in other tabs instantly
+4. Move your cursor to see cursor positions in other tabs
+5. Select text to see selection highlights in other tabs
 
-4. **Try these scenarios:**
-   - Type simultaneously in different windows
-   - Edit the same line at the same time (CRDTs handle conflicts automatically)
-   - Move your cursor and watch it appear in other users' windows
-   - Use Time Travel mode to scrub through document history
+### Keyboard Shortcuts
 
-5. **Time Travel Feature:**
-   - Click the "⏱ Time Travel" button in the header
-   - Use the scrubber to navigate through document history
-   - Click play to automatically replay all changes
-   - See every keystroke that was made
+- **Ctrl+F** (Cmd+F on Mac): Open Find dialog
+- **Ctrl+H** (Cmd+H on Mac): Open Find & Replace dialog
+- **F3**: Find next match
+- **Shift+F3**: Find previous match
+- **Ctrl+Z** (Cmd+Z on Mac): Undo
+- **Ctrl+Shift+Z** or **Ctrl+Y** (Cmd+Shift+Z or Cmd+Y on Mac): Redo
+- **Escape**: Close Find/Replace panel
+
+### Features Overview
+
+#### Real-Time Collaboration
+- All text changes are synchronized across all connected users
+- Cursor positions are broadcast and displayed in real-time
+- Text selections are highlighted for other users
+- User list shows all active participants
+
+#### Find and Replace
+- Click the "Find" button in the header or press Ctrl+F
+- Type your search query in the Find input
+- Use Previous/Next buttons or keyboard shortcuts to navigate matches
+- For replace: Press Ctrl+H to open Find & Replace mode
+- Enter replacement text and click "Replace" or "Replace All"
+
+#### Export/Import
+- Click "Export" button to download the current document as a text file
+- Click "Import" button to upload and replace the document content
+- Export is disabled when the document is empty
+
+#### Time Travel Debugging
+- Click the "Time Travel" button to enter debugging mode
+- Use the scrubber to navigate through document history
+- Use playback controls to step through updates
+- Click the button again to exit and return to live editing
 
 ## Project Structure
 
 ```
 project-5/
-├── client/          # React frontend
-├── server/          # Node.js backend
-└── package.json     # Workspace root
+├── client/                 # React frontend
+│   ├── src/
+│   │   ├── components/     # React components
+│   │   │   ├── Editor.tsx
+│   │   │   ├── CursorOverlay.tsx
+│   │   │   ├── SelectionOverlay.tsx
+│   │   │   ├── FindReplace.tsx
+│   │   │   ├── TimeTravel.tsx
+│   │   │   ├── UserList.tsx
+│   │   │   └── ConnectionStatus.tsx
+│   │   ├── hooks/          # Custom React hooks
+│   │   │   ├── useYjs.ts
+│   │   │   ├── useCursorTracking.ts
+│   │   │   └── useSelectionTracking.ts
+│   │   ├── services/       # Services
+│   │   │   └── socket.ts
+│   │   ├── utils/          # Utility functions
+│   │   │   ├── userId.ts
+│   │   │   └── export.ts
+│   │   └── App.tsx         # Main application component
+│   └── package.json
+├── server/                 # Node.js backend
+│   ├── src/
+│   │   ├── server.ts       # Express and Socket.io server
+│   │   ├── yjs/            # Yjs document management
+│   │   │   ├── documentStore.ts
+│   │   │   ├── syncHandler.ts
+│   │   │   └── userSessions.ts
+│   │   ├── redis.ts        # Redis pub/sub setup
+│   │   └── types.ts        # TypeScript type definitions
+│   └── package.json
+├── package.json            # Root package.json with workspace config
+└── README.md
 ```
 
+## Configuration
+
+### Environment Variables
+
+Create a `.env` file in the root directory for environment-specific configuration:
+
+```env
+# Server port (default: 3000)
+PORT=3000
+
+# Redis connection (optional)
+REDIS_HOST=localhost
+REDIS_PORT=6379
+
+# Client socket URL (default: auto-detect)
+VITE_SOCKET_URL=http://localhost:3000
+```
+
+### Redis Configuration (Optional)
+
+Redis is optional and the application will work without it. Redis is only needed for:
+- Multi-server deployments
+- Horizontal scaling across multiple backend instances
+
+If Redis is not available, the application will continue to work using direct Socket.io broadcasting.
+
+## Development
+
+### Code Style
+
+- TypeScript for type safety
+- ESLint for code linting
+- Consistent code formatting
+
+### Adding New Features
+
+1. Client-side features: Add components in `client/src/components/`
+2. Server-side features: Add handlers in `server/src/`
+3. Shared types: Define in `server/src/types.ts`
+
+## Troubleshooting
+
+### Connection Issues
+
+- Ensure the server is running on port 3000
+- Check browser console for connection errors
+- Verify WebSocket connections are not blocked by firewall
+
+### Text Not Syncing
+
+- Check that both client and server are running
+- Verify WebSocket connection status indicator
+- Check browser console for Yjs sync errors
+
+### Find/Replace Not Working
+
+- Ensure you have text in the editor
+- Check browser console for errors
+- Verify the Find panel is open and input is focused
+
+## License
+
+This project is open source and available for educational purposes.
+
+## Acknowledgments
+
+- Built with [Yjs](https://github.com/yjs/yjs) for CRDT implementation
+- Uses [Socket.io](https://socket.io/) for WebSocket communication
+- Inspired by collaborative editing systems like Google Docs
